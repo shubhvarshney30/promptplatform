@@ -2563,7 +2563,7 @@ DevOps:
    - Cons: Some users want privacy
    - Decision: Public by default, private option in V2
 
-3. **What's the minimum quality bar for posts?**
+3. **What's the minimum quality bar for posts?**    
    - Option 1: Accept everything (easier growth)
    - Option 2: Curated/featured only (higher quality)
    - Decision: Accept all, but rank by quality

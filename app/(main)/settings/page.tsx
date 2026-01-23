@@ -1,106 +1,133 @@
-import { Metadata } from "next";
+"use client";
 
-export const metadata: Metadata = {
-    title: "Settings - PromptGo",
-    description: "Manage your account settings",
-};
+import { useState } from "react";
 
 export default function SettingsPage() {
+    const [profile, setProfile] = useState({
+        username: "currentuser",
+        email: "user@example.com",
+        bio: "AI art enthusiast and prompt engineer",
+    });
+
+    const [preferences, setPreferences] = useState({
+        emailNotifications: true,
+        pushNotifications: false,
+        nsfwContent: false,
+    });
+
     return (
         <div className="space-y-8">
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                Settings
-            </h1>
+            {/* Header */}
+            <div>
+                <h1 className="heading-display text-2xl text-white md:text-3xl">⚙️ Settings</h1>
+                <p className="mt-2 text-gray-500">Manage your account and preferences</p>
+            </div>
 
-            {/* Profile Settings */}
-            <section className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
-                <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                    Profile
-                </h2>
-                <div className="space-y-4">
+            {/* Profile Section */}
+            <section className="glass-card p-6">
+                <h2 className="mb-6 text-lg font-semibold text-white">Profile</h2>
+                <div className="space-y-5">
+                    {/* Avatar */}
+                    <div className="flex items-center gap-4">
+                        <div className="h-20 w-20 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5]" />
+                        <button className="btn-secondary">Change photo</button>
+                    </div>
+
+                    {/* Username */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <label className="mb-2 block text-sm font-medium text-gray-400">
                             Username
                         </label>
                         <input
                             type="text"
-                            className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700 dark:bg-gray-800"
-                            placeholder="@username"
+                            value={profile.username}
+                            onChange={(e) => setProfile({ ...profile, username: e.target.value })}
+                            className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
                         />
                     </div>
+
+                    {/* Email */}
                     <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                        <label className="mb-2 block text-sm font-medium text-gray-400">
+                            Email
+                        </label>
+                        <input
+                            type="email"
+                            value={profile.email}
+                            onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                            className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
+                        />
+                    </div>
+
+                    {/* Bio */}
+                    <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-400">
                             Bio
                         </label>
                         <textarea
-                            className="mt-2 w-full rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700 dark:bg-gray-800"
+                            value={profile.bio}
+                            onChange={(e) => setProfile({ ...profile, bio: e.target.value })}
                             rows={3}
-                            placeholder="Tell us about yourself..."
-                            maxLength={200}
+                            className="w-full resize-none rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
                         />
                     </div>
+
+                    <button className="btn-primary">Save changes</button>
                 </div>
             </section>
 
-            {/* Preferences */}
-            <section className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
-                <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                    Preferences
-                </h2>
+            {/* Preferences Section */}
+            <section className="glass-card p-6">
+                <h2 className="mb-6 text-lg font-semibold text-white">Preferences</h2>
                 <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="font-medium text-gray-900 dark:text-white">Dark Mode</p>
-                            <p className="text-sm text-gray-500">Use dark theme</p>
+                    {/* Toggle Items */}
+                    {[
+                        { key: "emailNotifications", label: "Email notifications", desc: "Receive email updates about activity" },
+                        { key: "pushNotifications", label: "Push notifications", desc: "Get notified in your browser" },
+                        { key: "nsfwContent", label: "Show NSFW content", desc: "Display mature content in feed" },
+                    ].map((item) => (
+                        <div
+                            key={item.key}
+                            className="flex items-center justify-between rounded-xl bg-white/5 p-4"
+                        >
+                            <div>
+                                <p className="font-medium text-white">{item.label}</p>
+                                <p className="text-sm text-gray-500">{item.desc}</p>
+                            </div>
+                            <button
+                                onClick={() =>
+                                    setPreferences({
+                                        ...preferences,
+                                        [item.key]: !preferences[item.key as keyof typeof preferences],
+                                    })
+                                }
+                                className={`flex h-7 w-12 items-center rounded-full p-1 transition-colors ${preferences[item.key as keyof typeof preferences]
+                                        ? "bg-[#A7F175]"
+                                        : "bg-white/20"
+                                    }`}
+                            >
+                                <div
+                                    className={`h-5 w-5 rounded-full bg-white transition-transform ${preferences[item.key as keyof typeof preferences]
+                                            ? "translate-x-5"
+                                            : ""
+                                        }`}
+                                />
+                            </button>
                         </div>
-                        <button className="relative h-6 w-11 rounded-full bg-gray-200 dark:bg-indigo-600">
-                            <span className="absolute left-1 top-1 h-4 w-4 rounded-full bg-white transition-transform dark:translate-x-5" />
-                        </button>
-                    </div>
-                    <div className="flex items-center justify-between">
-                        <div>
-                            <p className="font-medium text-gray-900 dark:text-white">Email Notifications</p>
-                            <p className="text-sm text-gray-500">Receive email updates</p>
-                        </div>
-                        <button className="relative h-6 w-11 rounded-full bg-indigo-600">
-                            <span className="absolute left-1 top-1 h-4 w-4 translate-x-5 rounded-full bg-white transition-transform" />
-                        </button>
-                    </div>
+                    ))}
                 </div>
-            </section>
-
-            {/* Interests */}
-            <section className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
-                <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
-                    Interests & AI Tools
-                </h2>
-                <p className="text-sm text-gray-500">
-                    Update your interests to personalize your feed
-                </p>
-                <button className="mt-4 rounded-lg border border-indigo-600 px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-900/20">
-                    Edit Preferences
-                </button>
             </section>
 
             {/* Danger Zone */}
-            <section className="rounded-xl border border-red-200 bg-red-50 p-6 dark:border-red-900 dark:bg-red-900/20">
-                <h2 className="mb-4 text-lg font-semibold text-red-600 dark:text-red-400">
-                    Danger Zone
-                </h2>
-                <p className="mb-4 text-sm text-red-600 dark:text-red-400">
-                    These actions are irreversible
+            <section className="rounded-xl border border-red-500/20 bg-red-500/5 p-6">
+                <h2 className="mb-4 text-lg font-semibold text-red-400">Danger Zone</h2>
+                <p className="mb-4 text-sm text-gray-500">
+                    Once you delete your account, there is no going back. Please be certain.
                 </p>
-                <button className="rounded-lg border border-red-600 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-100 dark:hover:bg-red-900/40">
-                    Delete Account
+                <button className="rounded-xl border border-red-500/50 bg-transparent px-4 py-2 text-sm font-medium text-red-400 transition-colors hover:bg-red-500/10">
+                    Delete account
                 </button>
             </section>
-
-            {/* Save Button */}
-            <div className="flex justify-end">
-                <button className="rounded-lg bg-indigo-600 px-6 py-2 font-medium text-white hover:bg-indigo-700">
-                    Save Changes
-                </button>
-            </div>
         </div>
     );
 }

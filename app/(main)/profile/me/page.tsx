@@ -1,22 +1,22 @@
-import { Metadata } from "next";
-import { redirect } from "next/navigation";
+"use client";
 
-export const metadata: Metadata = {
-    title: "My Profile - PromptGo",
-    description: "View and edit your profile",
-};
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function MyProfilePage() {
-    // TODO: Get current user and redirect to their profile
-    // const user = await getCurrentUser();
-    // redirect(`/profile/${user.username}`);
+    const router = useRouter();
+
+    useEffect(() => {
+        // TODO: Get current user's username from auth state
+        const currentUsername = "currentuser";
+        router.replace(`/profile/${currentUsername}`);
+    }, [router]);
 
     return (
-        <div className="space-y-6">
+        <div className="flex min-h-[50vh] items-center justify-center">
             <div className="text-center">
-                <p className="text-gray-500 dark:text-gray-400">
-                    Redirecting to your profile...
-                </p>
+                <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-white/10 border-t-[#A7F175]" />
+                <p className="mt-4 text-gray-500">Loading your profile...</p>
             </div>
         </div>
     );

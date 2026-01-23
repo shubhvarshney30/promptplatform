@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 
 const aiTools = [
     { id: "chatgpt", label: "ChatGPT", icon: "💬" },
@@ -11,8 +12,8 @@ const aiTools = [
     { id: "claude", label: "Claude", icon: "🤖" },
     { id: "leonardo", label: "Leonardo AI", icon: "🦁" },
     { id: "runway", label: "Runway", icon: "🎬" },
-    { id: "elevenlabs", label: "ElevenLabs", icon: "🎙️" },
-    { id: "other", label: "Other", icon: "✨" },
+    { id: "firefly", label: "Adobe Firefly", icon: "🔥" },
+    { id: "copilot", label: "GitHub Copilot", icon: "🧑‍💻" },
 ];
 
 export default function ToolsPage() {
@@ -21,81 +22,101 @@ export default function ToolsPage() {
     const [isCreator, setIsCreator] = useState(false);
 
     const toggleTool = (id: string) => {
-        setSelected((prev) =>
-            prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-        );
+        if (selected.includes(id)) {
+            setSelected(selected.filter((t) => t !== id));
+        } else {
+            setSelected([...selected, id]);
+        }
     };
 
-    const handleFinish = () => {
-        // TODO: Save AI tools and creator status to database
+    const handleComplete = () => {
+        // TODO: Save preferences
         router.push("/feed");
     };
 
     return (
-        <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-xl dark:border-gray-800 dark:bg-gray-900">
-            {/* Progress Indicator */}
-            <div className="mb-8 flex justify-center gap-2">
-                <div className="h-2 w-8 rounded-full bg-indigo-600" />
-                <div className="h-2 w-8 rounded-full bg-indigo-600" />
-                <div className="h-2 w-8 rounded-full bg-indigo-600" />
+        <div className="glass-card p-8">
+            {/* Progress */}
+            <div className="mb-8 flex items-center justify-center gap-2">
+                <div className="h-2 w-8 rounded-full bg-[#A7F175]" />
+                <div className="h-2 w-8 rounded-full bg-[#A7F175]" />
+                <div className="h-2 w-8 rounded-full bg-[#A7F175]" />
             </div>
 
-            {/* Content */}
-            <h1 className="text-center text-xl font-bold text-gray-900 dark:text-white">
-                Which AI tools do you use?
-            </h1>
-            <p className="mt-2 text-center text-sm text-gray-500">
-                Select all that apply
-            </p>
+            {/* Header */}
+            <div className="mb-6 text-center">
+                <h1 className="heading-display text-2xl text-white md:text-3xl">
+                    Your favorite tools
+                </h1>
+                <p className="mt-2 text-sm text-gray-500">
+                    Select the AI tools you use or want to explore
+                </p>
+            </div>
 
             {/* Tools Grid */}
-            <div className="my-6 grid grid-cols-3 gap-3">
-                {aiTools.map((tool) => (
-                    <button
-                        key={tool.id}
-                        onClick={() => toggleTool(tool.id)}
-                        className={`flex flex-col items-center gap-2 rounded-lg border p-4 transition-colors ${selected.includes(tool.id)
-                                ? "border-indigo-600 bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300"
-                                : "border-gray-200 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600"
-                            }`}
-                    >
-                        <span className="text-2xl">{tool.icon}</span>
-                        <span className="text-xs font-medium">{tool.label}</span>
-                    </button>
-                ))}
+            <div className="grid grid-cols-3 gap-3">
+                {aiTools.map((tool) => {
+                    const isSelected = selected.includes(tool.id);
+                    return (
+                        <button
+                            key={tool.id}
+                            onClick={() => toggleTool(tool.id)}
+                            className={`group flex flex-col items-center gap-2 rounded-xl p-4 text-center transition-all ${isSelected
+                                    ? "bg-[#0DC7C5]/10 ring-2 ring-[#0DC7C5]"
+                                    : "bg-white/5 hover:bg-white/10"
+                                }`}
+                        >
+                            <span className="text-2xl">{tool.icon}</span>
+                            <span className={`text-xs font-medium ${isSelected ? "text-[#0DC7C5]" : "text-gray-400"}`}>
+                                {tool.label}
+                            </span>
+                        </button>
+                    );
+                })}
             </div>
 
-            {/* Creator Option */}
-            <label className="flex cursor-pointer items-center gap-3 rounded-lg border border-gray-200 p-4 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">
-                <input
-                    type="checkbox"
-                    checked={isCreator}
-                    onChange={(e) => setIsCreator(e.target.checked)}
-                    className="h-5 w-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
-                />
-                <div>
-                    <p className="font-medium text-gray-900 dark:text-white">
-                        I'm a creator
-                    </p>
-                    <p className="text-sm text-gray-500">
-                        I want to share my prompts with the community
-                    </p>
-                </div>
-            </label>
-
-            {/* Actions */}
-            <div className="mt-6 flex gap-3">
+            {/* Creator Toggle */}
+            <div className="mt-6">
                 <button
-                    onClick={() => router.back()}
-                    className="flex-1 rounded-lg border border-gray-300 px-4 py-2 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+                    onClick={() => setIsCreator(!isCreator)}
+                    className={`flex w-full items-center justify-between rounded-xl p-4 transition-all ${isCreator
+                            ? "bg-[#A7F175]/10 ring-2 ring-[#A7F175]"
+                            : "bg-white/5 hover:bg-white/10"
+                        }`}
                 >
-                    Back
+                    <div className="flex items-center gap-3">
+                        <span className="text-2xl">✨</span>
+                        <div className="text-left">
+                            <p className={`font-medium ${isCreator ? "text-[#A7F175]" : "text-white"}`}>
+                                I&apos;m a creator
+                            </p>
+                            <p className="text-xs text-gray-500">
+                                I want to share my prompts with others
+                            </p>
+                        </div>
+                    </div>
+                    <div
+                        className={`flex h-6 w-11 items-center rounded-full p-1 transition-colors ${isCreator ? "bg-[#A7F175]" : "bg-white/20"
+                            }`}
+                    >
+                        <div
+                            className={`h-4 w-4 rounded-full bg-white transition-transform ${isCreator ? "translate-x-5" : ""
+                                }`}
+                        />
+                    </div>
                 </button>
-                <button
-                    onClick={handleFinish}
-                    className="flex-1 rounded-lg bg-indigo-600 px-4 py-2 font-medium text-white hover:bg-indigo-700"
+            </div>
+
+            {/* Navigation */}
+            <div className="mt-8 flex items-center justify-between">
+                <Link
+                    href="/interests"
+                    className="text-sm text-gray-500 transition-colors hover:text-gray-300"
                 >
-                    Finish & Explore 🚀
+                    ← Back
+                </Link>
+                <button onClick={handleComplete} className="btn-primary px-8">
+                    Start exploring
                 </button>
             </div>
         </div>

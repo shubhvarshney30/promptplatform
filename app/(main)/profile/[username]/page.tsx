@@ -1,88 +1,110 @@
-import { Metadata } from "next";
-import { notFound } from "next/navigation";
+"use client";
 
-interface ProfilePageProps {
-    params: { username: string };
-}
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState } from "react";
 
-export async function generateMetadata({ params }: ProfilePageProps): Promise<Metadata> {
-    return {
-        title: `@${params.username} - PromptGo`,
-        description: `View @${params.username}'s AI prompts and creations`,
-    };
-}
+const mockUser = {
+    username: "artmaster",
+    bio: "Digital artist exploring the frontiers of AI creativity. Creating stunning visuals with Midjourney and DALL-E.",
+    avatar: null,
+    posts_count: 45,
+    followers_count: 5200,
+    following_count: 320,
+    is_following: false,
+};
 
-export default function ProfilePage({ params }: ProfilePageProps) {
-    const { username } = params;
+const mockPosts = [
+    { id: "1", image: "https://picsum.photos/300/400?random=40", likes: 892 },
+    { id: "2", image: "https://picsum.photos/300/400?random=41", likes: 654 },
+    { id: "3", image: "https://picsum.photos/300/400?random=42", likes: 543 },
+    { id: "4", image: "https://picsum.photos/300/400?random=43", likes: 421 },
+    { id: "5", image: "https://picsum.photos/300/400?random=44", likes: 387 },
+    { id: "6", image: "https://picsum.photos/300/400?random=45", likes: 298 },
+];
 
-    // TODO: Fetch user data
-    // if (!user) notFound();
+export default function ProfilePage() {
+    const params = useParams();
+    const username = params.username as string;
+    const [activeTab, setActiveTab] = useState<"posts" | "liked" | "saved">("posts");
+    const [isFollowing, setIsFollowing] = useState(mockUser.is_following);
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-8">
             {/* Profile Header */}
-            <div className="rounded-xl border border-gray-200 bg-white p-6 dark:border-gray-800 dark:bg-gray-900">
+            <div className="glass-card p-6">
                 <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
                     {/* Avatar */}
-                    <div className="h-24 w-24 shrink-0 rounded-full bg-gradient-to-br from-indigo-400 to-purple-400" />
+                    <div className="h-24 w-24 shrink-0 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5]" />
 
                     {/* Info */}
                     <div className="flex-1 text-center sm:text-left">
-                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                            @{username}
-                        </h1>
-                        <p className="mt-2 text-gray-600 dark:text-gray-400">
-                            AI artist exploring the boundaries of creativity with Midjourney and DALL-E
-                        </p>
+                        <h1 className="text-2xl font-bold text-white">@{username}</h1>
+                        <p className="mt-2 text-gray-400">{mockUser.bio}</p>
 
                         {/* Stats */}
                         <div className="mt-4 flex justify-center gap-6 sm:justify-start">
                             <div className="text-center">
-                                <p className="text-lg font-bold text-gray-900 dark:text-white">42</p>
+                                <p className="text-lg font-bold text-white">{mockUser.posts_count}</p>
                                 <p className="text-sm text-gray-500">Posts</p>
                             </div>
                             <div className="text-center">
-                                <p className="text-lg font-bold text-gray-900 dark:text-white">1.2K</p>
+                                <p className="text-lg font-bold text-white">
+                                    {mockUser.followers_count.toLocaleString()}
+                                </p>
                                 <p className="text-sm text-gray-500">Followers</p>
                             </div>
                             <div className="text-center">
-                                <p className="text-lg font-bold text-gray-900 dark:text-white">89</p>
+                                <p className="text-lg font-bold text-white">{mockUser.following_count}</p>
                                 <p className="text-sm text-gray-500">Following</p>
                             </div>
                         </div>
                     </div>
 
                     {/* Actions */}
-                    <div className="flex gap-2">
-                        <button className="rounded-lg bg-indigo-600 px-6 py-2 font-medium text-white hover:bg-indigo-700">
-                            Follow
-                        </button>
-                    </div>
+                    <button
+                        onClick={() => setIsFollowing(!isFollowing)}
+                        className={`${isFollowing ? "btn-secondary" : "btn-primary"} px-6`}
+                    >
+                        {isFollowing ? "Following" : "Follow"}
+                    </button>
                 </div>
             </div>
 
             {/* Tabs */}
-            <div className="flex gap-4 border-b border-gray-200 dark:border-gray-800">
-                <button className="border-b-2 border-indigo-600 px-4 py-2 font-medium text-indigo-600">
-                    Posts
-                </button>
-                <button className="px-4 py-2 text-gray-500 hover:text-gray-700 dark:text-gray-400">
-                    Saved
-                </button>
-                <button className="px-4 py-2 text-gray-500 hover:text-gray-700 dark:text-gray-400">
-                    Liked
-                </button>
+            <div className="flex gap-1 rounded-full bg-white/5 p-1">
+                {(["posts", "liked", "saved"] as const).map((tab) => (
+                    <button
+                        key={tab}
+                        onClick={() => setActiveTab(tab)}
+                        className={`flex-1 rounded-full py-2 text-sm font-medium capitalize transition-colors ${activeTab === tab
+                                ? "bg-white/10 text-white"
+                                : "text-gray-500 hover:text-gray-300"
+                            }`}
+                    >
+                        {tab}
+                    </button>
+                ))}
             </div>
 
             {/* Posts Grid */}
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                {[1, 2, 3, 4, 5, 6].map((i) => (
-                    <div
-                        key={i}
-                        className="aspect-square cursor-pointer overflow-hidden rounded-xl bg-gradient-to-br from-indigo-100 to-purple-100 transition-transform hover:scale-[1.02] dark:from-indigo-900 dark:to-purple-900"
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {mockPosts.map((post) => (
+                    <Link
+                        key={post.id}
+                        href={`/post/${post.id}`}
+                        className="group relative aspect-[3/4] overflow-hidden rounded-xl"
                     >
-                        {/* TODO: Add post thumbnail */}
-                    </div>
+                        <img
+                            src={post.image}
+                            alt=""
+                            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                            loading="lazy"
+                        />
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
+                            <span className="text-white">❤️ {post.likes}</span>
+                        </div>
+                    </Link>
                 ))}
             </div>
         </div>
