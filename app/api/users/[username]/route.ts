@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 
-interface RouteParams {
-    params: { username: string };
-}
-
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export async function GET(
+    request: NextRequest,
+    { params }: { params: Promise<{ username: string }> }
+) {
     try {
-        const { username } = params;
+        const { username } = await params;
 
         // TODO: Fetch user by username
         // TODO: Fetch user stats (posts, followers, following)

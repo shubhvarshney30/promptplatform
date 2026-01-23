@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
-interface RouteParams {
-    params: { id: string };
-}
-
 // GET /api/posts/[id] - Get single post
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export async function GET(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
     try {
-        const { id } = params;
+        const { id } = await params;
 
         // TODO: Fetch post from database
         // TODO: Increment view count
@@ -68,9 +67,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 }
 
 // PATCH /api/posts/[id] - Update post
-export async function PATCH(request: NextRequest, { params }: RouteParams) {
+export async function PATCH(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
     try {
-        const { id } = params;
+        const { id } = await params;
         const body = await request.json();
 
         // TODO: Validate user owns post
@@ -104,9 +106,12 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 }
 
 // DELETE /api/posts/[id] - Delete post
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
     try {
-        const { id } = params;
+        const { id } = await params;
 
         // TODO: Validate user owns post
         // TODO: Delete post from database

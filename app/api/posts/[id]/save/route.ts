@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
-interface RouteParams {
-    params: { id: string };
-}
-
 // POST /api/posts/[id]/save - Save a post
-export async function POST(request: NextRequest, { params }: RouteParams) {
+export async function POST(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
     try {
-        const { id } = params;
+        const { id } = await params;
 
         // TODO: Get current user
         // TODO: Check if already saved
@@ -41,9 +40,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 }
 
 // DELETE /api/posts/[id]/save - Unsave a post
-export async function DELETE(request: NextRequest, { params }: RouteParams) {
+export async function DELETE(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
     try {
-        const { id } = params;
+        const { id } = await params;
 
         // TODO: Get current user
         // TODO: Remove save from database

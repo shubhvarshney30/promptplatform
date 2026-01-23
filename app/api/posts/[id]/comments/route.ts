@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
-interface RouteParams {
-    params: { id: string };
-}
-
 // GET /api/posts/[id]/comments - Get comments for a post
-export async function GET(request: NextRequest, { params }: RouteParams) {
+export async function GET(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
     try {
-        const { id } = params;
+        const { id } = await params;
         const { searchParams } = new URL(request.url);
         const cursor = searchParams.get("cursor") || "0";
         const limit = parseInt(searchParams.get("limit") || "20");
@@ -57,9 +56,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
 }
 
 // POST /api/posts/[id]/comments - Create a comment
-export async function POST(request: NextRequest, { params }: RouteParams) {
+export async function POST(
+    request: NextRequest,
+    { params }: { params: Promise<{ id: string }> }
+) {
     try {
-        const { id } = params;
+        const { id } = await params;
         const body = await request.json();
         const { content } = body;
 
