@@ -1,17 +1,104 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { PostGridSkeleton } from "@/components/ui/Loader";
 
-const mockSavedPosts = [
-    { id: "1", title: "Ethereal forest scene", image: "https://picsum.photos/300/400?random=50", user: "naturelover", ai_tool: "Midjourney" },
-    { id: "2", title: "Cyberpunk character design", image: "https://picsum.photos/300/400?random=51", user: "techvisions", ai_tool: "DALL-E 3" },
-    { id: "3", title: "Abstract geometric pattern", image: "https://picsum.photos/300/400?random=52", user: "designpro", ai_tool: "Stable Diffusion" },
-    { id: "4", title: "Fantasy dragon illustration", image: "https://picsum.photos/300/400?random=53", user: "fantasyforge", ai_tool: "Leonardo" },
-];
+interface SavedPost {
+    id: string;
+    post_id: string;
+    created_at: string;
+    posts: {
+        id: string;
+        title: string;
+        image_url: string;
+        thumbnail_url?: string;
+        ai_tool: string;
+        user_id: string;
+        users: {
+            username: string;
+        };
+    };
+}
+
+interface Post {
+    id: string;
+    title: string;
+    image_url: string;
+    thumbnail_url?: string;
+    ai_tool: string;
+    username: string;
+}
 
 export default function SavedPage() {
+    const router = useRouter();
+    const [posts, setPosts] = useState<Post[]>([]);
+    const [loading, setLoading] = useState(true);
     const [sortBy, setSortBy] = useState<"recent" | "oldest">("recent");
+
+    useEffect(() => {
+        async function fetchSaved() {
+            try {
+                setLoading(true);
+
+                // First check if user is authenticated
+                const meRes = await fetch("/api/users/me");
+                const meData = await meRes.json();
+
+                if (!meData.success) {
+                    router.push("/login");
+                    return;
+                }
+
+                // Fetch saved posts
+                const res = await fetch("/api/posts/saved");
+                const data = await res.json();
+
+                if (data.success) {
+                    setPosts(data.data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch saved:", error);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        fetchSaved();
+    }, [router]);
+
+    const handleUnsave = async (postId: string) => {
+        try {
+            const res = await fetch(`/api/posts/${postId}/save`, { method: "POST" });
+            const data = await res.json();
+
+            if (data.success && !data.data.is_saved) {
+                setPosts((prev) => prev.filter((p) => p.id !== postId));
+            }
+        } catch (error) {
+            console.error("Unsave failed:", error);
+        }
+    };
+
+    const sortedPosts = [...posts].sort((a, b) => {
+        // For now just return as-is since we'd need created_at from save
+        return 0;
+    });
+
+    if (loading) {
+        return (
+            <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                    <div>
+                        <h1 className="heading-display text-2xl text-white md:text-3xl">🔖 Saved</h1>
+                        <p className="mt-1 text-gray-500">Loading...</p>
+                    </div>
+                </div>
+                <PostGridSkeleton count={6} />
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
@@ -19,7 +106,7 @@ export default function SavedPage() {
             <div className="flex items-center justify-between">
                 <div>
                     <h1 className="heading-display text-2xl text-white md:text-3xl">🔖 Saved</h1>
-                    <p className="mt-1 text-gray-500">{mockSavedPosts.length} items saved</p>
+                    <p className="mt-1 text-gray-500">{posts.length} items saved</p>
                 </div>
                 <select
                     value={sortBy}
@@ -32,20 +119,31 @@ export default function SavedPage() {
             </div>
 
             {/* Saved Grid */}
-            {mockSavedPosts.length > 0 ? (
+            {posts.length > 0 ? (
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {mockSavedPosts.map((post) => (
+                    {sortedPosts.map((post) => (
                         <article
                             key={post.id}
                             className="group overflow-hidden rounded-xl border border-white/5 bg-white/[0.02] transition-all hover:border-white/10"
                         >
-                            <Link href={`/post/${post.id}`} className="block aspect-[3/4] overflow-hidden">
+                            <Link href={`/post/${post.id}`} className="block aspect-[3/4] overflow-hidden relative">
                                 <img
-                                    src={post.image}
+                                    src={post.thumbnail_url || post.image_url}
                                     alt={post.title}
                                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                                     loading="lazy"
                                 />
+                                {/* Unsave button */}
+                                <button
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        handleUnsave(post.id);
+                                    }}
+                                    className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/70"
+                                    title="Remove from saved"
+                                >
+                                    ✕
+                                </button>
                             </Link>
                             <div className="p-4">
                                 <Link href={`/post/${post.id}`}>
@@ -54,8 +152,8 @@ export default function SavedPage() {
                                     </h3>
                                 </Link>
                                 <div className="mt-2 flex items-center justify-between text-sm text-gray-500">
-                                    <Link href={`/profile/${post.user}`} className="hover:text-gray-300">
-                                        @{post.user}
+                                    <Link href={`/profile/${post.username}`} className="hover:text-gray-300">
+                                        @{post.username}
                                     </Link>
                                     <span className="text-xs">{post.ai_tool}</span>
                                 </div>

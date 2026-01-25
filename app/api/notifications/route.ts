@@ -1,68 +1,86 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+// GET /api/notifications - Get user's notifications
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url);
-        const cursor = searchParams.get("cursor") || "0";
-        const limit = parseInt(searchParams.get("limit") || "50");
+        const cursor = searchParams.get("cursor");
+        const limit = parseInt(searchParams.get("limit") || "20");
+        const unreadOnly = searchParams.get("unreadOnly") === "true";
 
-        // TODO: Get current user
-        // TODO: Fetch notifications from database
+        const supabase = await createServerSupabaseClient();
 
-        const mockNotifications = [
-            {
-                id: "notif_1",
-                notification_type: "like",
-                actor: { id: "user_1", username: "alice" },
-                entity_type: "post",
-                entity_id: "post_1",
-                content: "liked your post",
-                is_read: false,
-                created_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-            },
-            {
-                id: "notif_2",
-                notification_type: "comment",
-                actor: { id: "user_2", username: "bob" },
-                entity_type: "post",
-                entity_id: "post_1",
-                content: "commented on your post",
-                is_read: false,
-                created_at: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
-            },
-            {
-                id: "notif_3",
-                notification_type: "follow",
-                actor: { id: "user_3", username: "charlie" },
-                content: "started following you",
-                is_read: true,
-                created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
-            },
-        ];
+        // Check authentication
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            return NextResponse.json(
+                { success: false, error: { code: "UNAUTHORIZED", message: "Please sign in" } },
+                { status: 401 }
+            );
+        }
 
-        return NextResponse.json(
-            {
-                success: true,
-                data: mockNotifications,
-                meta: {
-                    unread_count: 2,
-                    cursor: String(parseInt(cursor) + limit),
-                    hasMore: false,
-                },
-                error: null,
+        let query = supabase
+            .from("notifications")
+            .select(`
+        id,
+        notification_type,
+        entity_type,
+        entity_id,
+        content,
+        is_read,
+        created_at,
+        actor:users!actor_id (
+          id,
+          username,
+          profile_picture_url
+        )
+      `)
+            .eq("recipient_id", user.id)
+            .order("created_at", { ascending: false })
+            .limit(limit);
+
+        if (unreadOnly) {
+            query = query.eq("is_read", false);
+        }
+
+        if (cursor) {
+            query = query.lt("created_at", cursor);
+        }
+
+        const { data: notifications, error } = await query;
+
+        if (error) {
+            return NextResponse.json(
+                { success: false, error: { code: "FETCH_ERROR", message: error.message } },
+                { status: 500 }
+            );
+        }
+
+        // Get unread count
+        const { count: unreadCount } = await supabase
+            .from("notifications")
+            .select("id", { count: "exact", head: true })
+            .eq("recipient_id", user.id)
+            .eq("is_read", false);
+
+        const nextCursor = notifications && notifications.length === limit
+            ? notifications[notifications.length - 1].created_at
+            : null;
+
+        return NextResponse.json({
+            success: true,
+            data: notifications || [],
+            meta: {
+                cursor: nextCursor,
+                hasMore: !!nextCursor,
+                unreadCount: unreadCount || 0,
             },
-            { status: 200 }
-        );
+        });
     } catch (error) {
+        console.error("Get notifications error:", error);
         return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "NOTIFICATIONS_ERROR",
-                    message: "Failed to fetch notifications",
-                },
-            },
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
             { status: 500 }
         );
     }

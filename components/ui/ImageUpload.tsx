@@ -17,6 +17,7 @@ interface ImageUploadProps {
     aspectRatio?: string;
     maxSizeMB?: number;
     children?: React.ReactNode;
+    buttonText?: string;
 }
 
 export function ImageUpload({
@@ -27,6 +28,7 @@ export function ImageUpload({
     aspectRatio = "aspect-video",
     maxSizeMB = 10,
     children,
+    buttonText,
 }: ImageUploadProps) {
     const [isUploading, setIsUploading] = useState(false);
     const [preview, setPreview] = useState<string | null>(null);
@@ -197,6 +199,15 @@ export function ImageUpload({
                 >
                     {children}
                 </div>
+            ) : buttonText ? (
+                <button
+                    type="button"
+                    onClick={handleClick}
+                    disabled={isUploading}
+                    className={className || "btn-secondary"}
+                >
+                    {isUploading ? "Uploading..." : buttonText}
+                </button>
             ) : (
                 <div
                     onClick={handleClick}
@@ -204,8 +215,8 @@ export function ImageUpload({
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
                     className={`${aspectRatio} flex w-full cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed transition-colors ${dragActive
-                            ? "border-[#A7F175] bg-[#A7F175]/10"
-                            : "border-white/20 bg-white/5 hover:border-white/40 hover:bg-white/10"
+                        ? "border-[#A7F175] bg-[#A7F175]/10"
+                        : "border-white/20 bg-white/5 hover:border-white/40 hover:bg-white/10"
                         }`}
                 >
                     <div className="mb-2 text-4xl">📷</div>

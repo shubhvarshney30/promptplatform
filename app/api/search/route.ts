@@ -1,73 +1,178 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
+// GET /api/search - Search posts
 export async function GET(request: NextRequest) {
     try {
         const { searchParams } = new URL(request.url);
-        const query = searchParams.get("q") || "";
-        const type = searchParams.get("type") || "all"; // all, posts, users, tags
-        const category = searchParams.get("category");
-        const aiTool = searchParams.get("ai_tool");
-        const sort = searchParams.get("sort") || "relevance"; // relevance, recent, popular
-        const page = parseInt(searchParams.get("page") || "1");
+        const query = searchParams.get("q");
+        const cursor = searchParams.get("cursor");
         const limit = parseInt(searchParams.get("limit") || "20");
+        const category = searchParams.get("category");
+        const aiTool = searchParams.get("aiTool");
+        const sort = searchParams.get("sort") || "relevance"; // relevance, recent, popular
 
-        // TODO: Implement PostgreSQL full-text search
-        // TODO: Search posts (title, description, prompt_text, tags)
-        // TODO: Search users (username, bio)
-        // TODO: Apply filters
-        // TODO: Sort results
-        // TODO: Track search queries for analytics
+        if (!query || query.length < 2) {
+            return NextResponse.json(
+                { success: false, error: { code: "BAD_REQUEST", message: "Search query must be at least 2 characters" } },
+                { status: 400 }
+            );
+        }
 
-        const mockResults = {
-            posts: type === "all" || type === "posts" ? [
-                {
-                    id: "post_1",
-                    title: `Result for "${query}"`,
-                    image_url: "https://placeholder.com/400x400",
-                    ai_tool: "midjourney",
-                    likes_count: 128,
-                    user: { username: "creator1" },
-                },
-            ] : [],
-            users: type === "all" || type === "users" ? [
-                {
-                    id: "user_1",
-                    username: "searchresult",
-                    bio: "AI artist",
-                    posts_count: 42,
-                    followers_count: 1000,
-                },
-            ] : [],
-            tags: type === "all" || type === "tags" ? [
-                { name: query, posts_count: 567 },
-            ] : [],
-        };
+        const supabase = await createServerSupabaseClient();
+        const { data: { user } } = await supabase.auth.getUser();
 
-        return NextResponse.json(
-            {
+        // Use PostgreSQL full-text search
+        const searchTerms = query.split(" ").filter(t => t.length > 0).join(" & ");
+
+        let dbQuery = supabase
+            .from("posts")
+            .select(`
+        id,
+        title,
+        description,
+        image_url,
+        thumbnail_url,
+        prompt_text,
+        ai_tool,
+        category,
+        tags,
+        likes_count,
+        comments_count,
+        saves_count,
+        created_at,
+        user_id,
+        users (
+          id,
+          username,
+          profile_picture_url
+        )
+      `)
+            .eq("is_published", true)
+            .eq("is_deleted", false)
+            .textSearch("search_vector", searchTerms, {
+                type: "websearch",
+                config: "english",
+            })
+            .limit(limit);
+
+        // Apply filters
+        if (category) {
+            dbQuery = dbQuery.eq("category", category);
+        }
+        if (aiTool) {
+            dbQuery = dbQuery.eq("ai_tool", aiTool);
+        }
+
+        // Apply sorting
+        if (sort === "recent") {
+            dbQuery = dbQuery.order("created_at", { ascending: false });
+        } else if (sort === "popular") {
+            dbQuery = dbQuery.order("likes_count", { ascending: false });
+        }
+        // For relevance, PostgreSQL handles it automatically
+
+        if (cursor) {
+            dbQuery = dbQuery.lt("created_at", cursor);
+        }
+
+        const { data: posts, error } = await dbQuery;
+
+        if (error) {
+            console.error("Search error:", error);
+            // Fallback to ILIKE search if full-text fails
+            const { data: fallbackPosts, error: fallbackError } = await supabase
+                .from("posts")
+                .select(`
+          id,
+          title,
+          description,
+          image_url,
+          thumbnail_url,
+          ai_tool,
+          category,
+          tags,
+          likes_count,
+          comments_count,
+          saves_count,
+          created_at,
+          user_id,
+          users (
+            id,
+            username,
+            profile_picture_url
+          )
+        `)
+                .eq("is_published", true)
+                .eq("is_deleted", false)
+                .or(`title.ilike.%${query}%,description.ilike.%${query}%,prompt_text.ilike.%${query}%`)
+                .order("created_at", { ascending: false })
+                .limit(limit);
+
+            if (fallbackError) {
+                return NextResponse.json(
+                    { success: false, error: { code: "SEARCH_ERROR", message: fallbackError.message } },
+                    { status: 500 }
+                );
+            }
+
+            const transformedPosts = fallbackPosts?.map(post => ({
+                ...post,
+                user: post.users,
+                users: undefined,
+            })) || [];
+
+            return NextResponse.json({
                 success: true,
-                data: mockResults,
+                data: transformedPosts,
                 meta: {
                     query,
-                    type,
-                    page,
-                    limit,
-                    total: 100,
+                    cursor: null,
+                    hasMore: false,
                 },
-                error: null,
+            });
+        }
+
+        // Get user's likes if authenticated
+        let userLikes: string[] = [];
+        if (user && posts && posts.length > 0) {
+            const postIds = posts.map(p => p.id);
+            const { data: likes } = await supabase
+                .from("post_likes")
+                .select("post_id")
+                .eq("user_id", user.id)
+                .in("post_id", postIds);
+
+            userLikes = likes?.map(l => l.post_id) || [];
+        }
+
+        const transformedPosts = posts?.map(post => ({
+            ...post,
+            user: post.users,
+            users: undefined,
+            is_liked: userLikes.includes(post.id),
+        })) || [];
+
+        const nextCursor = posts && posts.length === limit
+            ? posts[posts.length - 1].created_at
+            : null;
+
+        // Analytics logging removed - table would need to be created first
+
+        return NextResponse.json({
+            success: true,
+            data: transformedPosts,
+            meta: {
+                query,
+                cursor: nextCursor,
+                hasMore: !!nextCursor,
+                resultCount: transformedPosts.length,
             },
-            { status: 200 }
-        );
+        });
     } catch (error) {
+        console.error("Search API error:", error);
         return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "SEARCH_ERROR",
-                    message: "Failed to search",
-                },
-            },
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
             { status: 500 }
         );
     }

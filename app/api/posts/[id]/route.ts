@@ -1,143 +1,254 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-// GET /api/posts/[id] - Get single post
-export async function GET(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-) {
-    try {
-        const { id } = await params;
-
-        // TODO: Fetch post from database
-        // TODO: Increment view count
-        // TODO: Include user data
-        // TODO: Check if current user liked/saved
-
-        return NextResponse.json(
-            {
-                success: true,
-                data: {
-                    post: {
-                        id,
-                        user_id: "user_123",
-                        title: "Amazing AI Artwork",
-                        description: "This is a beautiful AI-generated piece...",
-                        image_url: "https://placeholder.com/800x600",
-                        prompt_text: "A breathtaking sunset over mountains...",
-                        negative_prompt: "blurry, low quality",
-                        ai_tool: "midjourney",
-                        model_version: "v5.2",
-                        category: "ai-art",
-                        tags: ["landscape", "sunset", "mountains"],
-                        likes_count: 128,
-                        comments_count: 42,
-                        saves_count: 15,
-                        views_count: 1234,
-                        is_published: true,
-                        is_nsfw: false,
-                        created_at: new Date().toISOString(),
-                        updated_at: new Date().toISOString(),
-                        user: {
-                            id: "user_123",
-                            username: "creator",
-                            profile_picture_url: null,
-                            bio: "AI artist",
-                        },
-                        is_liked: false,
-                        is_saved: false,
-                    },
-                },
-                error: null,
-            },
-            { status: 200 }
-        );
-    } catch (error) {
-        return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "POST_NOT_FOUND",
-                    message: "Post not found",
-                },
-            },
-            { status: 404 }
-        );
-    }
+interface RouteParams {
+    params: Promise<{ id: string }>;
 }
 
-// PATCH /api/posts/[id] - Update post
-export async function PATCH(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-) {
+// GET /api/posts/[id] - Get single post
+export async function GET(request: NextRequest, { params }: RouteParams) {
     try {
         const { id } = await params;
-        const body = await request.json();
+        const supabase = await createServerSupabaseClient();
 
-        // TODO: Validate user owns post
-        // TODO: Update post in database
-        // TODO: Update search index
+        // Get current user
+        const { data: { user } } = await supabase.auth.getUser();
 
-        return NextResponse.json(
-            {
-                success: true,
-                data: {
-                    post: { id, ...body },
-                    message: "Post updated successfully",
+        // Fetch post with user data
+        const { data: post, error } = await supabase
+            .from("posts")
+            .select(`
+        *,
+        users (
+          id,
+          username,
+          profile_picture_url,
+          bio,
+          followers_count,
+          posts_count
+        )
+      `)
+            .eq("id", id)
+            .eq("is_deleted", false)
+            .single();
+
+        if (error || !post) {
+            return NextResponse.json(
+                { success: false, error: { code: "NOT_FOUND", message: "Post not found" } },
+                { status: 404 }
+            );
+        }
+
+        // Check if viewing own post or published
+        if (!post.is_published && post.user_id !== user?.id) {
+            return NextResponse.json(
+                { success: false, error: { code: "NOT_FOUND", message: "Post not found" } },
+                { status: 404 }
+            );
+        }
+
+        // Get user interaction status
+        let is_liked = false;
+        let is_saved = false;
+        let is_following = false;
+
+        if (user) {
+            const [likeResult, saveResult, followResult] = await Promise.all([
+                supabase
+                    .from("post_likes")
+                    .select("id")
+                    .eq("post_id", id)
+                    .eq("user_id", user.id)
+                    .single(),
+                supabase
+                    .from("post_saves")
+                    .select("id")
+                    .eq("post_id", id)
+                    .eq("user_id", user.id)
+                    .single(),
+                supabase
+                    .from("user_follows")
+                    .select("id")
+                    .eq("follower_id", user.id)
+                    .eq("following_id", post.user_id)
+                    .single(),
+            ]);
+
+            is_liked = !!likeResult.data;
+            is_saved = !!saveResult.data;
+            is_following = !!followResult.data;
+        }
+
+        // Log view (debounced - max 1 per user per 24hrs)
+        if (user) {
+            const dayAgo = new Date();
+            dayAgo.setDate(dayAgo.getDate() - 1);
+
+            const { data: recentView } = await supabase
+                .from("post_views")
+                .select("id")
+                .eq("post_id", id)
+                .eq("user_id", user.id)
+                .gte("viewed_at", dayAgo.toISOString())
+                .single();
+
+            if (!recentView) {
+                await supabase.from("post_views").insert({
+                    post_id: id,
+                    user_id: user.id,
+                });
+
+                // Increment view count
+                await supabase
+                    .from("posts")
+                    .update({ views_count: post.views_count + 1 })
+                    .eq("id", id);
+            }
+        }
+
+        return NextResponse.json({
+            success: true,
+            data: {
+                ...post,
+                user: {
+                    ...post.users,
+                    is_following,
                 },
-                error: null,
+                users: undefined,
+                is_liked,
+                is_saved,
+                is_owner: user?.id === post.user_id,
             },
-            { status: 200 }
-        );
+        });
     } catch (error) {
+        console.error("Get post error:", error);
         return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "UPDATE_ERROR",
-                    message: "Failed to update post",
-                },
-            },
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
             { status: 500 }
         );
     }
 }
 
-// DELETE /api/posts/[id] - Delete post
-export async function DELETE(
-    request: NextRequest,
-    { params }: { params: Promise<{ id: string }> }
-) {
+// PATCH /api/posts/[id] - Update post
+export async function PATCH(request: NextRequest, { params }: RouteParams) {
     try {
         const { id } = await params;
+        const supabase = await createServerSupabaseClient();
 
-        // TODO: Validate user owns post
-        // TODO: Delete post from database
-        // TODO: Remove from search index
-        // TODO: Schedule image deletion
+        // Check authentication
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            return NextResponse.json(
+                { success: false, error: { code: "UNAUTHORIZED", message: "Please sign in" } },
+                { status: 401 }
+            );
+        }
 
-        return NextResponse.json(
-            {
-                success: true,
-                data: {
-                    message: "Post deleted successfully",
-                },
-                error: null,
-            },
-            { status: 200 }
-        );
+        // Check ownership
+        const { data: existingPost } = await supabase
+            .from("posts")
+            .select("user_id")
+            .eq("id", id)
+            .single();
+
+        if (!existingPost || existingPost.user_id !== user.id) {
+            return NextResponse.json(
+                { success: false, error: { code: "FORBIDDEN", message: "You can only edit your own posts" } },
+                { status: 403 }
+            );
+        }
+
+        const body = await request.json();
+        const allowedFields = [
+            "title", "description", "prompt_text", "negative_prompt",
+            "ai_tool", "model_version", "category", "tags", "is_nsfw", "is_published"
+        ];
+
+        const updates: Record<string, unknown> = {};
+        for (const field of allowedFields) {
+            if (body[field] !== undefined) {
+                updates[field] = body[field];
+            }
+        }
+
+        const { data: post, error } = await supabase
+            .from("posts")
+            .update(updates)
+            .eq("id", id)
+            .select()
+            .single();
+
+        if (error) {
+            return NextResponse.json(
+                { success: false, error: { code: "UPDATE_ERROR", message: error.message } },
+                { status: 500 }
+            );
+        }
+
+        return NextResponse.json({
+            success: true,
+            data: post,
+            message: "Post updated successfully",
+        });
     } catch (error) {
+        console.error("Update post error:", error);
         return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "DELETE_ERROR",
-                    message: "Failed to delete post",
-                },
-            },
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
+            { status: 500 }
+        );
+    }
+}
+
+// DELETE /api/posts/[id] - Soft delete post
+export async function DELETE(request: NextRequest, { params }: RouteParams) {
+    try {
+        const { id } = await params;
+        const supabase = await createServerSupabaseClient();
+
+        // Check authentication
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            return NextResponse.json(
+                { success: false, error: { code: "UNAUTHORIZED", message: "Please sign in" } },
+                { status: 401 }
+            );
+        }
+
+        // Check ownership
+        const { data: existingPost } = await supabase
+            .from("posts")
+            .select("user_id")
+            .eq("id", id)
+            .single();
+
+        if (!existingPost || existingPost.user_id !== user.id) {
+            return NextResponse.json(
+                { success: false, error: { code: "FORBIDDEN", message: "You can only delete your own posts" } },
+                { status: 403 }
+            );
+        }
+
+        // Soft delete
+        const { error } = await supabase
+            .from("posts")
+            .update({ is_deleted: true })
+            .eq("id", id);
+
+        if (error) {
+            return NextResponse.json(
+                { success: false, error: { code: "DELETE_ERROR", message: error.message } },
+                { status: 500 }
+            );
+        }
+
+        return NextResponse.json({
+            success: true,
+            message: "Post deleted successfully",
+        });
+    } catch (error) {
+        console.error("Delete post error:", error);
+        return NextResponse.json(
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
             { status: 500 }
         );
     }

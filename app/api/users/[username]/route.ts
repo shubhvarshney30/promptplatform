@@ -1,46 +1,176 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-export async function GET(
-    request: NextRequest,
-    { params }: { params: Promise<{ username: string }> }
-) {
+interface RouteParams {
+    params: Promise<{ username: string }>;
+}
+
+// GET /api/users/[username] - Get user profile
+export async function GET(request: NextRequest, { params }: RouteParams) {
     try {
         const { username } = await params;
+        const supabase = await createServerSupabaseClient();
 
-        // TODO: Fetch user by username
-        // TODO: Fetch user stats (posts, followers, following)
+        // Get current user
+        const { data: { user: currentUser } } = await supabase.auth.getUser();
 
-        return NextResponse.json(
-            {
-                success: true,
-                data: {
-                    user: {
-                        id: "user_id",
-                        username,
-                        bio: "AI artist exploring creativity",
-                        profile_picture_url: null,
-                        created_at: new Date().toISOString(),
-                        is_creator: true,
-                        posts_count: 42,
-                        followers_count: 1234,
-                        following_count: 89,
-                    },
-                },
-                error: null,
+        // Fetch user profile
+        const { data: profile, error } = await supabase
+            .from("users")
+            .select(`
+        id,
+        username,
+        email,
+        profile_picture_url,
+        bio,
+        website_url,
+        twitter_handle,
+        is_creator,
+        verified_badge,
+        posts_count,
+        followers_count,
+        following_count,
+        created_at
+      `)
+            .eq("username", username)
+            .eq("is_active", true)
+            .single();
+
+        if (error || !profile) {
+            return NextResponse.json(
+                { success: false, error: { code: "NOT_FOUND", message: "User not found" } },
+                { status: 404 }
+            );
+        }
+
+        // Check if current user is following this profile
+        let is_following = false;
+        let is_own_profile = false;
+
+        if (currentUser) {
+            is_own_profile = currentUser.id === profile.id;
+
+            if (!is_own_profile) {
+                const { data: follow } = await supabase
+                    .from("user_follows")
+                    .select("id")
+                    .eq("follower_id", currentUser.id)
+                    .eq("following_id", profile.id)
+                    .single();
+
+                is_following = !!follow;
+            }
+        }
+
+        // Get recent posts
+        const { data: recentPosts } = await supabase
+            .from("posts")
+            .select("id, title, image_url, thumbnail_url, likes_count, created_at")
+            .eq("user_id", profile.id)
+            .eq("is_published", true)
+            .eq("is_deleted", false)
+            .order("created_at", { ascending: false })
+            .limit(6);
+
+        return NextResponse.json({
+            success: true,
+            data: {
+                ...profile,
+                is_following,
+                is_own_profile,
+                recent_posts: recentPosts || [],
             },
-            { status: 200 }
-        );
+        });
     } catch (error) {
+        console.error("Get user error:", error);
         return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "USER_NOT_FOUND",
-                    message: "User not found",
-                },
-            },
-            { status: 404 }
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
+            { status: 500 }
+        );
+    }
+}
+
+// PATCH /api/users/[username] - Update user profile
+export async function PATCH(request: NextRequest, { params }: RouteParams) {
+    try {
+        const { username } = await params;
+        const supabase = await createServerSupabaseClient();
+
+        // Check authentication
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            return NextResponse.json(
+                { success: false, error: { code: "UNAUTHORIZED", message: "Please sign in" } },
+                { status: 401 }
+            );
+        }
+
+        // Verify ownership
+        const { data: profile } = await supabase
+            .from("users")
+            .select("id")
+            .eq("username", username)
+            .single();
+
+        if (!profile || profile.id !== user.id) {
+            return NextResponse.json(
+                { success: false, error: { code: "FORBIDDEN", message: "You can only edit your own profile" } },
+                { status: 403 }
+            );
+        }
+
+        const body = await request.json();
+        const allowedFields = [
+            "username", "bio", "profile_picture_url", "website_url", "twitter_handle", "show_liked_posts"
+        ];
+
+        const updates: Record<string, unknown> = {};
+        for (const field of allowedFields) {
+            if (body[field] !== undefined) {
+                updates[field] = body[field];
+            }
+        }
+
+        // If updating username, check availability
+        if (updates.username && updates.username !== username) {
+            const { data: existing } = await supabase
+                .from("users")
+                .select("id")
+                .eq("username", updates.username)
+                .single();
+
+            if (existing) {
+                return NextResponse.json(
+                    { success: false, error: { code: "CONFLICT", message: "Username already taken" } },
+                    { status: 409 }
+                );
+            }
+        }
+
+        const { data: updatedProfile, error } = await supabase
+            .from("users")
+            .update(updates)
+            .eq("id", user.id)
+            .select()
+            .single();
+
+        if (error) {
+            return NextResponse.json(
+                { success: false, error: { code: "UPDATE_ERROR", message: error.message } },
+                { status: 500 }
+            );
+        }
+
+        return NextResponse.json({
+            success: true,
+            data: updatedProfile,
+            message: "Profile updated successfully",
+        });
+    } catch (error) {
+        console.error("Update user error:", error);
+        return NextResponse.json(
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
+            { status: 500 }
         );
     }
 }

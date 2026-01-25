@@ -52,13 +52,24 @@ export default function MainLayout({ children }: MainLayoutProps) {
                     </Link>
 
                     {/* Search Bar - Hidden on mobile */}
-                    <div className="hidden flex-1 max-w-md mx-8 md:block">
+                    <form
+                        className="hidden flex-1 max-w-md mx-8 md:block"
+                        onSubmit={(e) => {
+                            e.preventDefault();
+                            const formData = new FormData(e.currentTarget);
+                            const query = formData.get("q") as string;
+                            if (query?.trim()) {
+                                router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+                            }
+                        }}
+                    >
                         <input
                             type="text"
+                            name="q"
                             placeholder="Search prompts, creators, tags..."
                             className="w-full rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-white placeholder-gray-500 transition-colors focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
                         />
-                    </div>
+                    </form>
 
                     {/* Center Nav - Hidden on mobile */}
                     <nav className="hidden items-center gap-6 md:flex">
@@ -67,8 +78,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
                                 key={link.href}
                                 href={link.href}
                                 className={`text-sm transition-colors ${pathname === link.href
-                                        ? "text-white"
-                                        : "text-gray-400 hover:text-white"
+                                    ? "text-white"
+                                    : "text-gray-400 hover:text-white"
                                     }`}
                             >
                                 {link.label}
@@ -154,8 +165,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
                                 key={link.href}
                                 href={link.href}
                                 className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${pathname === link.href
-                                        ? "bg-white/10 text-white"
-                                        : "text-gray-400 hover:bg-white/5 hover:text-white"
+                                    ? "bg-white/10 text-white"
+                                    : "text-gray-400 hover:bg-white/5 hover:text-white"
                                     }`}
                             >
                                 <span className="text-lg">{link.icon}</span>
@@ -210,8 +221,8 @@ export default function MainLayout({ children }: MainLayoutProps) {
                             key={link.href}
                             href={link.href}
                             className={`flex flex-col items-center gap-1 px-4 py-2 text-xs ${pathname === link.href
-                                    ? "text-[#A7F175]"
-                                    : "text-gray-500"
+                                ? "text-[#A7F175]"
+                                : "text-gray-500"
                                 }`}
                         >
                             <span className="text-xl">{link.icon}</span>

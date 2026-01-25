@@ -1,64 +1,152 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 // GET /api/posts - Get feed posts
 export async function GET(request: NextRequest) {
     try {
+        const supabase = await createServerSupabaseClient();
         const { searchParams } = new URL(request.url);
-        const cursor = searchParams.get("cursor") || "0";
+
+        const cursor = searchParams.get("cursor");
         const limit = parseInt(searchParams.get("limit") || "20");
         const type = searchParams.get("type") || "home"; // home, trending, following
+        const category = searchParams.get("category");
+        const userId = searchParams.get("userId");
 
-        // TODO: Get current user for personalization
-        // TODO: Fetch posts based on feed type and user preferences
-        // TODO: Calculate priority scores
-        // TODO: Include user engagement data (is_liked, is_saved)
+        // Get current user for personalization and engagement status
+        const { data: { user } } = await supabase.auth.getUser();
 
-        const mockPosts = Array.from({ length: limit }, (_, i) => ({
-            id: `post_${cursor}_${i}`,
-            user_id: `user_${i}`,
-            title: `AI Art Creation ${i}`,
-            description: "An amazing AI-generated artwork",
-            image_url: "https://placeholder.com/800x600",
-            prompt_text: "A beautiful landscape with mountains...",
-            ai_tool: "midjourney",
-            category: "ai-art",
-            tags: ["landscape", "fantasy"],
-            likes_count: Math.floor(Math.random() * 500),
-            comments_count: Math.floor(Math.random() * 50),
-            saves_count: Math.floor(Math.random() * 100),
-            views_count: Math.floor(Math.random() * 2000),
-            created_at: new Date().toISOString(),
-            user: {
-                id: `user_${i}`,
-                username: `creator_${i}`,
-                profile_picture_url: null,
+        // Base query
+        let query = supabase
+            .from("posts")
+            .select(`
+        id,
+        title,
+        description,
+        image_url,
+        thumbnail_url,
+        prompt_text,
+        negative_prompt,
+        ai_tool,
+        model_version,
+        category,
+        tags,
+        likes_count,
+        comments_count,
+        saves_count,
+        views_count,
+        is_nsfw,
+        created_at,
+        user_id,
+        users!inner (
+          id,
+          username,
+          profile_picture_url
+        )
+      `)
+            .eq("is_published", true)
+            .eq("is_deleted", false)
+            .order("created_at", { ascending: false })
+            .limit(limit);
+
+        // Apply filters based on type
+        if (type === "trending") {
+            // Last 7 days, sorted by engagement
+            const weekAgo = new Date();
+            weekAgo.setDate(weekAgo.getDate() - 7);
+            query = query
+                .gte("created_at", weekAgo.toISOString())
+                .order("likes_count", { ascending: false });
+        }
+
+        if (type === "following" && user) {
+            // Get followed users
+            const { data: following } = await supabase
+                .from("user_follows")
+                .select("following_id")
+                .eq("follower_id", user.id);
+
+            if (following && following.length > 0) {
+                const followingIds = following.map(f => f.following_id);
+                query = query.in("user_id", followingIds);
+            }
+        }
+
+        // Filter by category
+        if (category) {
+            query = query.eq("category", category);
+        }
+
+        // Filter by user
+        if (userId) {
+            query = query.eq("user_id", userId);
+        }
+
+        // Cursor-based pagination
+        if (cursor) {
+            query = query.lt("created_at", cursor);
+        }
+
+        const { data: posts, error } = await query;
+
+        if (error) {
+            console.error("Posts fetch error:", error);
+            return NextResponse.json(
+                { success: false, error: { code: "FETCH_ERROR", message: error.message } },
+                { status: 500 }
+            );
+        }
+
+        // Get user's likes and saves for these posts
+        let userLikes: string[] = [];
+        let userSaves: string[] = [];
+
+        if (user && posts && posts.length > 0) {
+            const postIds = posts.map(p => p.id);
+
+            const [likesResult, savesResult] = await Promise.all([
+                supabase
+                    .from("post_likes")
+                    .select("post_id")
+                    .eq("user_id", user.id)
+                    .in("post_id", postIds),
+                supabase
+                    .from("post_saves")
+                    .select("post_id")
+                    .eq("user_id", user.id)
+                    .in("post_id", postIds),
+            ]);
+
+            userLikes = likesResult.data?.map(l => l.post_id) || [];
+            userSaves = savesResult.data?.map(s => s.post_id) || [];
+        }
+
+        // Transform posts with user interaction status
+        const transformedPosts = posts?.map(post => ({
+            ...post,
+            user: post.users,
+            users: undefined,
+            is_liked: userLikes.includes(post.id),
+            is_saved: userSaves.includes(post.id),
+        })) || [];
+
+        // Get next cursor
+        const nextCursor = posts && posts.length === limit
+            ? posts[posts.length - 1].created_at
+            : null;
+
+        return NextResponse.json({
+            success: true,
+            data: transformedPosts,
+            meta: {
+                cursor: nextCursor,
+                hasMore: !!nextCursor,
             },
-            is_liked: false,
-            is_saved: false,
-        }));
-
-        return NextResponse.json(
-            {
-                success: true,
-                data: mockPosts,
-                meta: {
-                    cursor: String(parseInt(cursor) + limit),
-                    hasMore: true,
-                },
-                error: null,
-            },
-            { status: 200 }
-        );
+        });
     } catch (error) {
+        console.error("Posts API error:", error);
         return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "FEED_ERROR",
-                    message: "Failed to fetch feed",
-                },
-            },
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
             { status: 500 }
         );
     }
@@ -67,11 +155,23 @@ export async function GET(request: NextRequest) {
 // POST /api/posts - Create a new post
 export async function POST(request: NextRequest) {
     try {
+        const supabase = await createServerSupabaseClient();
+
+        // Check authentication
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+            return NextResponse.json(
+                { success: false, error: { code: "UNAUTHORIZED", message: "Please sign in to create a post" } },
+                { status: 401 }
+            );
+        }
+
         const body = await request.json();
         const {
             title,
             description,
             image_url,
+            thumbnail_url,
             prompt_text,
             negative_prompt,
             ai_tool,
@@ -81,50 +181,62 @@ export async function POST(request: NextRequest) {
             is_nsfw,
         } = body;
 
-        // TODO: Validate input
-        // TODO: Get current user
-        // TODO: Create post in database
-        // TODO: Update search index
-        // TODO: Invalidate caches
+        // Validate required fields
+        if (!title || !prompt_text || !ai_tool || !image_url) {
+            return NextResponse.json(
+                { success: false, error: { code: "VALIDATION_ERROR", message: "Title, prompt, AI tool, and image are required" } },
+                { status: 400 }
+            );
+        }
 
-        return NextResponse.json(
-            {
-                success: true,
-                data: {
-                    post: {
-                        id: "new_post_id",
-                        title,
-                        description,
-                        image_url,
-                        prompt_text,
-                        negative_prompt,
-                        ai_tool,
-                        model_version,
-                        category,
-                        tags,
-                        is_nsfw: is_nsfw || false,
-                        likes_count: 0,
-                        comments_count: 0,
-                        saves_count: 0,
-                        views_count: 0,
-                        created_at: new Date().toISOString(),
-                    },
-                    message: "Post created successfully",
-                },
-                error: null,
+        // Create post
+        const { data: post, error } = await supabase
+            .from("posts")
+            .insert({
+                user_id: user.id,
+                title,
+                description,
+                image_url,
+                thumbnail_url,
+                prompt_text,
+                negative_prompt,
+                ai_tool,
+                model_version,
+                category,
+                tags: tags || [],
+                is_nsfw: is_nsfw || false,
+            })
+            .select(`
+        *,
+        users (
+          id,
+          username,
+          profile_picture_url
+        )
+      `)
+            .single();
+
+        if (error) {
+            console.error("Post creation error:", error);
+            return NextResponse.json(
+                { success: false, error: { code: "CREATE_ERROR", message: error.message } },
+                { status: 500 }
+            );
+        }
+
+        return NextResponse.json({
+            success: true,
+            data: {
+                ...post,
+                user: post.users,
+                users: undefined,
             },
-            { status: 201 }
-        );
+            message: "Post created successfully",
+        }, { status: 201 });
     } catch (error) {
+        console.error("Post creation API error:", error);
         return NextResponse.json(
-            {
-                success: false,
-                data: null,
-                error: {
-                    code: "CREATE_ERROR",
-                    message: "Failed to create post",
-                },
-            },
+            { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
             { status: 500 }
         );
     }

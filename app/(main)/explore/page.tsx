@@ -1,14 +1,29 @@
 "use client";
 
 import Link from "next/link";
+import { useState, useEffect } from "react";
+
+interface Post {
+    id: string;
+    title: string;
+    image_url: string;
+    thumbnail_url?: string;
+    likes_count: number;
+    comments_count: number;
+    ai_tool: string;
+    user: {
+        username: string;
+        profile_picture_url: string | null;
+    };
+}
 
 const categories = [
-    { id: "ai-art", label: "AI Art", icon: "🎨", count: 12500 },
-    { id: "photography", label: "Photography", icon: "📷", count: 8900 },
-    { id: "character", label: "Characters", icon: "👤", count: 7200 },
-    { id: "product", label: "Product", icon: "📦", count: 5600 },
-    { id: "marketing", label: "Marketing", icon: "📝", count: 4300 },
-    { id: "code", label: "Code", icon: "💻", count: 3800 },
+    { id: "ai-art", label: "AI Art", icon: "🎨" },
+    { id: "photography", label: "Photography", icon: "📷" },
+    { id: "character-design", label: "Characters", icon: "👤" },
+    { id: "product-design", label: "Product", icon: "📦" },
+    { id: "marketing", label: "Marketing", icon: "📝" },
+    { id: "code-generation", label: "Code", icon: "💻" },
 ];
 
 const popularTags = [
@@ -16,14 +31,28 @@ const popularTags = [
     "minimalist", "abstract", "realistic", "anime", "cyberpunk", "nature"
 ];
 
-const featuredPosts = [
-    { id: "1", image: "https://picsum.photos/400/500?random=10", title: "Epic fantasy landscape" },
-    { id: "2", image: "https://picsum.photos/400/500?random=11", title: "Futuristic architecture" },
-    { id: "3", image: "https://picsum.photos/400/500?random=12", title: "Abstract digital art" },
-    { id: "4", image: "https://picsum.photos/400/500?random=13", title: "Character concept art" },
-];
-
 export default function ExplorePage() {
+    const [featuredPosts, setFeaturedPosts] = useState<Post[]>([]);
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        async function fetchFeatured() {
+            try {
+                const res = await fetch("/api/posts?type=trending&limit=8");
+                const data = await res.json();
+                if (data.success) {
+                    setFeaturedPosts(data.data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch featured:", error);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        fetchFeatured();
+    }, []);
+
     return (
         <div className="space-y-10">
             {/* Header */}
@@ -39,7 +68,7 @@ export default function ExplorePage() {
                     {categories.map((cat) => (
                         <Link
                             key={cat.id}
-                            href={`/explore?category=${cat.id}`}
+                            href={`/feed?category=${cat.id}`}
                             className="group flex items-center gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-4 transition-all hover:border-white/10 hover:bg-white/[0.05]"
                         >
                             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-2xl transition-transform group-hover:scale-110">
@@ -47,7 +76,7 @@ export default function ExplorePage() {
                             </div>
                             <div>
                                 <p className="font-medium text-white">{cat.label}</p>
-                                <p className="text-sm text-gray-500">{cat.count.toLocaleString()} prompts</p>
+                                <p className="text-sm text-gray-500">Browse prompts</p>
                             </div>
                         </Link>
                     ))}
@@ -61,7 +90,7 @@ export default function ExplorePage() {
                     {popularTags.map((tag) => (
                         <Link
                             key={tag}
-                            href={`/search?q=%23${tag}`}
+                            href={`/search?q=${encodeURIComponent(tag)}`}
                             className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-gray-400 transition-all hover:border-[#A7F175]/50 hover:bg-[#A7F175]/10 hover:text-[#A7F175]"
                         >
                             #{tag}
@@ -78,26 +107,38 @@ export default function ExplorePage() {
                         View all →
                     </Link>
                 </div>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-                    {featuredPosts.map((post) => (
-                        <Link
-                            key={post.id}
-                            href={`/post/${post.id}`}
-                            className="group relative aspect-[3/4] overflow-hidden rounded-xl"
-                        >
-                            <img
-                                src={post.image}
-                                alt={post.title}
-                                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                                loading="lazy"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-                            <div className="absolute bottom-0 left-0 right-0 translate-y-4 p-4 opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
-                                <p className="text-sm font-medium text-white">{post.title}</p>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
+
+                {loading ? (
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        {[...Array(4)].map((_, i) => (
+                            <div key={i} className="aspect-[3/4] animate-pulse rounded-xl bg-white/5" />
+                        ))}
+                    </div>
+                ) : featuredPosts.length === 0 ? (
+                    <p className="text-gray-500">No featured posts yet</p>
+                ) : (
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        {featuredPosts.slice(0, 4).map((post) => (
+                            <Link
+                                key={post.id}
+                                href={`/post/${post.id}`}
+                                className="group relative aspect-[3/4] overflow-hidden rounded-xl"
+                            >
+                                <img
+                                    src={post.thumbnail_url || post.image_url}
+                                    alt={post.title}
+                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                    loading="lazy"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+                                <div className="absolute bottom-0 left-0 right-0 translate-y-4 p-4 opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
+                                    <p className="text-sm font-medium text-white line-clamp-2">{post.title}</p>
+                                    <p className="text-xs text-gray-400 mt-1">by @{post.user.username}</p>
+                                </div>
+                            </Link>
+                        ))}
+                    </div>
+                )}
             </section>
         </div>
     );

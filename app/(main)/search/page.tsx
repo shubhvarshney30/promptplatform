@@ -2,28 +2,76 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
+import { PostGridSkeleton, Loader } from "@/components/ui/Loader";
 
-const mockResults = {
-    posts: [
-        { id: "1", title: "Fantasy dragon in mountains", image: "https://picsum.photos/300/400?random=30", likes: 892 },
-        { id: "2", title: "Magical forest scene", image: "https://picsum.photos/300/400?random=31", likes: 654 },
-        { id: "3", title: "Castle in the clouds", image: "https://picsum.photos/300/400?random=32", likes: 543 },
-    ],
-    users: [
-        { username: "artmaster", followers: 5200, posts: 45 },
-        { username: "fantasyforge", followers: 3400, posts: 32 },
-    ],
-    tags: [
-        { name: "fantasy", count: 12500 },
-        { name: "dragon", count: 4500 },
-    ],
-};
+interface Post {
+    id: string;
+    title: string;
+    image_url: string;
+    thumbnail_url?: string;
+    likes_count: number;
+    ai_tool: string;
+    user: {
+        username: string;
+        profile_picture_url: string | null;
+    };
+}
 
-export default function SearchPage() {
+function SearchContent() {
     const searchParams = useSearchParams();
     const query = searchParams.get("q") || "";
-    const [activeTab, setActiveTab] = useState<"posts" | "users" | "tags">("posts");
+
+    const [posts, setPosts] = useState<Post[]>([]);
+    const [loading, setLoading] = useState(false);
+    const [cursor, setCursor] = useState<string | null>(null);
+    const [hasMore, setHasMore] = useState(true);
+    const [loadingMore, setLoadingMore] = useState(false);
+
+    const fetchResults = useCallback(async (reset = false) => {
+        if (!query || query.length < 2) return;
+
+        try {
+            if (reset) {
+                setLoading(true);
+                setPosts([]);
+            } else {
+                setLoadingMore(true);
+            }
+
+            const params = new URLSearchParams({
+                q: query,
+                limit: "20",
+            });
+
+            if (cursor && !reset) {
+                params.set("cursor", cursor);
+            }
+
+            const res = await fetch(`/api/search?${params}`);
+            const data = await res.json();
+
+            if (data.success) {
+                if (reset) {
+                    setPosts(data.data);
+                } else {
+                    setPosts((prev) => [...prev, ...data.data]);
+                }
+                setCursor(data.meta.cursor);
+                setHasMore(data.meta.hasMore);
+            }
+        } catch (error) {
+            console.error("Search failed:", error);
+        } finally {
+            setLoading(false);
+            setLoadingMore(false);
+        }
+    }, [query, cursor]);
+
+    useEffect(() => {
+        setCursor(null);
+        fetchResults(true);
+    }, [query]);
 
     return (
         <div className="space-y-6">
@@ -39,93 +87,77 @@ export default function SearchPage() {
                 )}
             </div>
 
-            {/* Tabs */}
-            <div className="flex gap-1 rounded-full bg-white/5 p-1">
-                {(["posts", "users", "tags"] as const).map((tab) => (
-                    <button
-                        key={tab}
-                        onClick={() => setActiveTab(tab)}
-                        className={`flex-1 rounded-full py-2 text-sm font-medium capitalize transition-colors ${activeTab === tab
-                                ? "bg-white/10 text-white"
-                                : "text-gray-500 hover:text-gray-300"
-                            }`}
-                    >
-                        {tab}
-                    </button>
-                ))}
-            </div>
-
             {/* Results */}
-            {activeTab === "posts" && (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {mockResults.posts.map((post) => (
-                        <Link
-                            key={post.id}
-                            href={`/post/${post.id}`}
-                            className="group overflow-hidden rounded-xl border border-white/5 bg-white/[0.02] transition-all hover:border-white/10"
-                        >
-                            <div className="aspect-[3/4] overflow-hidden">
-                                <img
-                                    src={post.image}
-                                    alt={post.title}
-                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                                    loading="lazy"
-                                />
-                            </div>
-                            <div className="p-3">
-                                <h3 className="line-clamp-1 text-sm font-medium text-white">
-                                    {post.title}
-                                </h3>
-                                <p className="mt-1 text-xs text-gray-500">❤️ {post.likes}</p>
-                            </div>
-                        </Link>
-                    ))}
-                </div>
-            )}
-
-            {activeTab === "users" && (
-                <div className="space-y-3">
-                    {mockResults.users.map((user) => (
-                        <Link
-                            key={user.username}
-                            href={`/profile/${user.username}`}
-                            className="flex items-center gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-4 transition-all hover:border-white/10 hover:bg-white/[0.04]"
-                        >
-                            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5]" />
-                            <div className="flex-1">
-                                <p className="font-medium text-white">@{user.username}</p>
-                                <p className="text-sm text-gray-500">
-                                    {user.followers.toLocaleString()} followers • {user.posts} posts
-                                </p>
-                            </div>
-                            <button className="btn-secondary text-sm">Follow</button>
-                        </Link>
-                    ))}
-                </div>
-            )}
-
-            {activeTab === "tags" && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                    {mockResults.tags.map((tag) => (
-                        <Link
-                            key={tag.name}
-                            href={`/search?q=%23${tag.name}`}
-                            className="flex items-center justify-between rounded-xl border border-white/5 bg-white/[0.02] p-4 transition-all hover:border-[#A7F175]/50 hover:bg-[#A7F175]/5"
-                        >
-                            <span className="text-lg text-[#A7F175]">#{tag.name}</span>
-                            <span className="text-sm text-gray-500">{tag.count.toLocaleString()} posts</span>
-                        </Link>
-                    ))}
-                </div>
-            )}
-
-            {/* Empty State */}
-            {!query && (
+            {!query ? (
                 <div className="py-12 text-center">
                     <div className="text-5xl">🔍</div>
-                    <p className="mt-4 text-gray-500">Enter a search term to find prompts, users, or tags</p>
+                    <p className="mt-4 text-gray-500">Enter a search term to find prompts</p>
                 </div>
+            ) : loading ? (
+                <PostGridSkeleton count={6} />
+            ) : posts.length === 0 ? (
+                <div className="py-12 text-center">
+                    <div className="text-5xl">😕</div>
+                    <p className="mt-4 text-gray-500">No results found for &quot;{query}&quot;</p>
+                    <p className="mt-2 text-sm text-gray-600">Try different keywords or check your spelling</p>
+                </div>
+            ) : (
+                <>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {posts.map((post) => (
+                            <Link
+                                key={post.id}
+                                href={`/post/${post.id}`}
+                                className="group overflow-hidden rounded-xl border border-white/5 bg-white/[0.02] transition-all hover:border-white/10"
+                            >
+                                <div className="aspect-[3/4] overflow-hidden">
+                                    <img
+                                        src={post.thumbnail_url || post.image_url}
+                                        alt={post.title}
+                                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                        loading="lazy"
+                                    />
+                                </div>
+                                <div className="p-3">
+                                    <h3 className="line-clamp-1 text-sm font-medium text-white group-hover:text-[#A7F175]">
+                                        {post.title}
+                                    </h3>
+                                    <div className="mt-1 flex items-center justify-between">
+                                        <span className="text-xs text-gray-500">@{post.user.username}</span>
+                                        <span className="text-xs text-gray-500">❤️ {post.likes_count}</span>
+                                    </div>
+                                </div>
+                            </Link>
+                        ))}
+                    </div>
+
+                    {/* Load More */}
+                    {hasMore && (
+                        <div className="flex justify-center pt-4">
+                            <button
+                                onClick={() => fetchResults()}
+                                disabled={loadingMore}
+                                className="btn-secondary"
+                            >
+                                {loadingMore ? "Loading..." : "Load more"}
+                            </button>
+                        </div>
+                    )}
+                </>
             )}
         </div>
+    );
+}
+
+export default function SearchPage() {
+    return (
+        <Suspense fallback={
+            <div className="space-y-6">
+                <div className="h-8 w-48 rounded bg-white/10 animate-pulse" />
+                <PostGridSkeleton count={6} />
+            </div>
+        }>
+            <SearchContent />
+        </Suspense>
     );
 }

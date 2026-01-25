@@ -1,39 +1,108 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
+import { NotificationListSkeleton } from "@/components/ui/Loader";
 
 interface Notification {
     id: string;
-    type: "like" | "comment" | "follow" | "mention";
-    actor: string;
-    content: string;
-    post_id?: string;
+    notification_type: "like" | "comment" | "follow" | "reply" | "mention" | "system";
+    entity_type?: string;
+    entity_id?: string;
+    content?: string;
     is_read: boolean;
     created_at: string;
+    actor?: {
+        id: string;
+        username: string;
+        profile_picture_url: string | null;
+    };
 }
-
-const mockNotifications: Notification[] = [
-    { id: "1", type: "like", actor: "artmaster", content: "liked your post", post_id: "1", is_read: false, created_at: "2024-01-15T10:30:00Z" },
-    { id: "2", type: "comment", actor: "designpro", content: "commented on your post: 'Amazing work!'", post_id: "2", is_read: false, created_at: "2024-01-15T09:00:00Z" },
-    { id: "3", type: "follow", actor: "creativemind", content: "started following you", is_read: true, created_at: "2024-01-14T18:30:00Z" },
-    { id: "4", type: "mention", actor: "techvisions", content: "mentioned you in a comment", post_id: "3", is_read: true, created_at: "2024-01-14T14:00:00Z" },
-];
 
 const notificationIcons: Record<string, string> = {
     like: "❤️",
     comment: "💬",
     follow: "👤",
+    reply: "↩️",
     mention: "@",
+    system: "🔔",
+};
+
+const notificationText: Record<string, string> = {
+    like: "liked your post",
+    comment: "commented on your post",
+    follow: "started following you",
+    reply: "replied to your comment",
+    mention: "mentioned you",
+    system: "",
 };
 
 export default function NotificationsPage() {
-    const [notifications, setNotifications] = useState(mockNotifications);
-    const unreadCount = notifications.filter((n) => !n.is_read).length;
+    const router = useRouter();
+    const [notifications, setNotifications] = useState<Notification[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [unreadCount, setUnreadCount] = useState(0);
 
-    const markAllAsRead = () => {
-        setNotifications(notifications.map((n) => ({ ...n, is_read: true })));
+    useEffect(() => {
+        async function fetchNotifications() {
+            try {
+                const res = await fetch("/api/notifications");
+                const data = await res.json();
+
+                if (data.success) {
+                    setNotifications(data.data);
+                    setUnreadCount(data.meta.unreadCount);
+                } else if (data.error?.code === "UNAUTHORIZED") {
+                    router.push("/login");
+                }
+            } catch (error) {
+                console.error("Failed to fetch notifications:", error);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        fetchNotifications();
+    }, [router]);
+
+    const markAllAsRead = async () => {
+        try {
+            const res = await fetch("/api/notifications/read", {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ markAll: true }),
+            });
+
+            if (res.ok) {
+                setNotifications(notifications.map((n) => ({ ...n, is_read: true })));
+                setUnreadCount(0);
+            }
+        } catch (error) {
+            console.error("Failed to mark as read:", error);
+        }
     };
+
+    const getNotificationLink = (notification: Notification): string => {
+        if (notification.notification_type === "follow" && notification.actor) {
+            return `/profile/${notification.actor.username}`;
+        }
+        if (notification.entity_type === "post" && notification.entity_id) {
+            return `/post/${notification.entity_id}`;
+        }
+        return "#";
+    };
+
+    if (loading) {
+        return (
+            <div className="space-y-6">
+                <div className="flex items-center justify-between">
+                    <h1 className="heading-display text-2xl text-white md:text-3xl">🔔 Notifications</h1>
+                </div>
+                <NotificationListSkeleton count={5} />
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
@@ -59,28 +128,36 @@ export default function NotificationsPage() {
             {notifications.length > 0 ? (
                 <div className="space-y-2">
                     {notifications.map((notification) => (
-                        <div
+                        <Link
                             key={notification.id}
+                            href={getNotificationLink(notification)}
                             className={`flex items-start gap-4 rounded-xl p-4 transition-colors ${notification.is_read
-                                    ? "bg-white/[0.02]"
-                                    : "bg-[#A7F175]/5 border-l-2 border-[#A7F175]"
+                                ? "bg-white/[0.02] hover:bg-white/[0.04]"
+                                : "bg-[#A7F175]/5 border-l-2 border-[#A7F175]"
                                 }`}
                         >
-                            {/* Icon */}
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg">
-                                {notificationIcons[notification.type]}
-                            </div>
+                            {/* Actor Avatar */}
+                            {notification.actor?.profile_picture_url ? (
+                                <img
+                                    src={notification.actor.profile_picture_url}
+                                    alt={notification.actor.username}
+                                    className="h-10 w-10 shrink-0 rounded-full object-cover"
+                                />
+                            ) : (
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg">
+                                    {notificationIcons[notification.notification_type] || "🔔"}
+                                </div>
+                            )}
 
                             {/* Content */}
                             <div className="flex-1 min-w-0">
                                 <p className="text-sm text-gray-300">
-                                    <Link
-                                        href={`/profile/${notification.actor}`}
-                                        className="font-medium text-white hover:text-[#A7F175]"
-                                    >
-                                        @{notification.actor}
-                                    </Link>{" "}
-                                    {notification.content}
+                                    {notification.actor && (
+                                        <span className="font-medium text-white">
+                                            @{notification.actor.username}
+                                        </span>
+                                    )}{" "}
+                                    {notification.content || notificationText[notification.notification_type]}
                                 </p>
                                 <p className="mt-1 text-xs text-gray-600">
                                     {new Date(notification.created_at).toLocaleDateString("en-US", {
@@ -92,20 +169,11 @@ export default function NotificationsPage() {
                                 </p>
                             </div>
 
-                            {/* Post Preview */}
-                            {notification.post_id && (
-                                <Link
-                                    href={`/post/${notification.post_id}`}
-                                    className="shrink-0 h-12 w-12 overflow-hidden rounded-lg bg-white/10"
-                                >
-                                    <img
-                                        src={`https://picsum.photos/48/48?random=${notification.post_id}`}
-                                        alt=""
-                                        className="h-full w-full object-cover"
-                                    />
-                                </Link>
-                            )}
-                        </div>
+                            {/* Icon indicator */}
+                            <div className="text-lg">
+                                {notificationIcons[notification.notification_type] || "🔔"}
+                            </div>
+                        </Link>
                     ))}
                 </div>
             ) : (
