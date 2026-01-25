@@ -118,7 +118,7 @@ export async function resetPassword(email: string): Promise<AuthResult> {
 export async function signInWithGoogle(): Promise<{ url?: string; error?: string }> {
     const supabase = await createServerSupabaseClient();
     const headersList = await headers();
-    const origin = headersList.get("origin") || "http://localhost:3000";
+    const origin = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
