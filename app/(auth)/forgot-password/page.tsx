@@ -1,21 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { resetPassword } from "@/app/auth/actions";
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState("");
     const [isSubmitted, setIsSubmitted] = useState(false);
+    const [isPending, startTransition] = useTransition();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsLoading(true);
-        // TODO: Implement password reset logic
-        setTimeout(() => {
-            setIsLoading(false);
-            setIsSubmitted(true);
-        }, 1000);
+        setError("");
+
+        startTransition(async () => {
+            const result = await resetPassword(email);
+
+            if (result.error) {
+                setError(result.error);
+            } else {
+                setIsSubmitted(true);
+            }
+        });
     };
 
     if (isSubmitted) {
@@ -53,6 +60,13 @@ export default function ForgotPasswordPage() {
                 </p>
             </div>
 
+            {/* Error Display */}
+            {error && (
+                <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-400">
+                    {error}
+                </div>
+            )}
+
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
                 <div>
@@ -66,15 +80,16 @@ export default function ForgotPasswordPage() {
                         placeholder="you@example.com"
                         className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-600 transition-colors focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
                         required
+                        disabled={isPending}
                     />
                 </div>
 
                 <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isPending}
                     className="btn-primary w-full py-3 text-base disabled:opacity-50"
                 >
-                    {isLoading ? "Sending..." : "Send Reset Link"}
+                    {isPending ? "Sending..." : "Send Reset Link"}
                 </button>
             </form>
 

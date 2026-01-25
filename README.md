@@ -34,6 +34,7 @@ Build a social media platform where creators share AI-generated content alongsid
 ✅ AI-powered prompt enhancement chatbot  
 ✅ User profiles (creator & consumer views)  
 ✅ Search and discovery features  
+✅ Community chat rooms by AI tool (GPT, Gemini, Midjourney, etc.)  
 ✅ Responsive design (mobile + desktop)  
 
 ### 2.2 Explicitly Out of Scope for V1
@@ -1184,6 +1185,306 @@ notification_preferences (
   - Smart notifications (only notify if important)
   - Quiet hours/do not disturb
   - Custom notification rules
+
+---
+
+### 4.11 Community Chat System
+
+**Purpose:** Enable community discussions organized by AI tool/model, allowing users to share experiences, ask questions, and engage with others using the same AI platforms.
+
+**URL Structure:**
+```
+/community                    - Community hub with all channels
+/community/[channel-slug]     - Specific channel (e.g., /community/midjourney)
+```
+
+**Chat Channels (Pre-created):**
+
+| Channel | Slug | Icon | Description |
+|---------|------|------|-------------|
+| ChatGPT | `chatgpt` | 💬 | OpenAI's conversational AI |
+| Gemini | `gemini` | ✨ | Google's multimodal AI |
+| Claude | `claude` | 🤖 | Anthropic's AI assistant |
+| Midjourney | `midjourney` | 🎨 | AI image generation |
+| DALL-E | `dalle` | 🖼️ | OpenAI's image generator |
+| Stable Diffusion | `stable-diffusion` | 🌊 | Open-source image AI |
+| Leonardo AI | `leonardo` | 🦁 | AI art and design |
+| Flux | `flux` | ⚡ | Fast image generation |
+| Runway | `runway` | 🎬 | Video and creative AI |
+| General | `general` | 🌐 | General AI discussions |
+
+**Community Hub UI:**
+```
+┌─────────────────────────────────────────────────────┐
+│  🌐 Community                                        │
+│  Connect with AI enthusiasts                         │
+├─────────────────────────────────────────────────────┤
+│                                                      │
+│  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐    │
+│  │ 💬 ChatGPT  │ │ ✨ Gemini   │ │ 🤖 Claude   │    │
+│  │ 1.2K online │ │ 890 online  │ │ 650 online  │    │
+│  │ 15K msgs    │ │ 12K msgs    │ │ 8K msgs     │    │
+│  └─────────────┘ └─────────────┘ └─────────────┘    │
+│                                                      │
+│  ┌─────────────┐ ┌─────────────┐ ┌─────────────┐    │
+│  │ 🎨 MJ      │ │ 🖼️ DALL-E   │ │ 🌊 SD       │    │
+│  │ 2.3K online │ │ 780 online  │ │ 1.1K online │    │
+│  │ 28K msgs    │ │ 9K msgs     │ │ 18K msgs    │    │
+│  └─────────────┘ └─────────────┘ └─────────────┘    │
+│                                                      │
+│  Popular discussions right now:                      │
+│  • "GPT-5 speculation thread" (ChatGPT) - 142 msgs  │
+│  • "Midjourney v6 tips" (Midjourney) - 89 msgs     │
+│  • "Best Flux settings" (Flux) - 67 msgs           │
+│                                                      │
+└─────────────────────────────────────────────────────┘
+```
+
+**Chat Channel UI:**
+```
+┌─────────────────────────────────────────────────────┐
+│  [← Back]  🎨 Midjourney           [📌 Pinned: 3]   │
+│  2.3K members online                                 │
+├─────────────────────────────────────────────────────┤
+│                                                      │
+│  ┌─────────────────────────────────────────────────┐│
+│  │ Messages                                         ││
+│  │                                                  ││
+│  │  [@artmaster] 10:32 AM                          ││
+│  │  Just discovered that adding "film grain" to    ││
+│  │  my prompts gives amazing vintage results!      ││
+│  │  [❤️ 24] [↩️ Reply]                             ││
+│  │                                                  ││
+│  │    ↳ [@designpro] 10:35 AM                      ││
+│  │      Thanks! What aspect ratio do you use?      ││
+│  │      [❤️ 5] [↩️ Reply]                          ││
+│  │                                                  ││
+│  │    ↳ [@artmaster] 10:38 AM                      ││
+│  │      Usually 16:9 for landscapes, 3:4 for       ││
+│  │      portraits. Here's an example: [Image]      ││
+│  │      [❤️ 12] [↩️ Reply]                         ││
+│  │                                                  ││
+│  │  [@creativemind] 10:45 AM                       ││
+│  │  Has anyone tried the new --chaos parameter?    ││
+│  │  Getting wild results 🎲                         ││
+│  │  [❤️ 18] [↩️ Reply]                             ││
+│  │                                                  ││
+│  └─────────────────────────────────────────────────┘│
+│                                                      │
+├─────────────────────────────────────────────────────┤
+│  [📷] [Type your message...]              [Send ➤]  │
+└─────────────────────────────────────────────────────┘
+```
+
+**Message Features:**
+
+1. **Basic Messaging**
+   - Text messages (max 2000 characters)
+   - Image attachments (optional, max 5MB)
+   - Link previews
+   - Code blocks for prompt sharing
+   - Emoji reactions
+
+2. **Threading System**
+   - Reply to any message (creates nested thread)
+   - Max 3 levels of nesting
+   - "View full thread" for long discussions
+   - Collapse/expand threads
+
+3. **User Actions**
+   - ❤️ Like a message
+   - ↩️ Reply to start/continue thread
+   - 📌 Pin (moderators only)
+   - 🚩 Report message
+   - 📋 Copy message text
+
+4. **Message Metadata**
+   - Username with avatar
+   - Timestamp (relative: "10 mins ago", then absolute)
+   - Edited indicator
+   - Like count
+
+**Channel Features:**
+
+1. **Pinned Messages**
+   - Moderators can pin important messages
+   - Pinned section collapsible
+   - Max 10 pinned per channel
+
+2. **Search Within Channel**
+   - Search messages in current channel
+   - Filter by user, date range
+   - Show context around matches
+
+3. **Member List (Sidebar)**
+   - Online members
+   - Recently active
+   - Top contributors
+
+4. **Channel Stats**
+   - Total messages
+   - Members online now
+   - Messages today
+
+**Technical Requirements:**
+
+1. **Real-time Messaging**
+   - WebSocket connection (Socket.io/Supabase Realtime)
+   - Optimistic UI updates
+   - Reconnection handling
+   - Presence indicators (online/offline)
+
+2. **Performance**
+   - Load last 50 messages on enter
+   - Infinite scroll for history (load 50 more)
+   - Virtualized message list (for large channels)
+   - Message batching (debounce 100ms)
+
+3. **Moderation**
+   - Spam detection (rate limit: 5 msg/min)
+   - Report system
+   - Auto-hide flagged content
+   - Channel moderators (community members)
+
+4. **Notifications**
+   - Mention notifications (@username)
+   - Thread reply notifications
+   - "New messages" indicator when scrolled up
+
+**Database Schema:**
+
+```sql
+-- Chat channels (pre-seeded)
+community_channels (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  name VARCHAR(100) NOT NULL,
+  slug VARCHAR(100) UNIQUE NOT NULL,
+  description TEXT,
+  icon VARCHAR(10), -- emoji
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW(),
+  
+  -- Stats (denormalized for performance)
+  member_count INT DEFAULT 0,
+  message_count INT DEFAULT 0
+)
+
+CREATE INDEX idx_community_channels_slug ON community_channels(slug);
+
+-- Chat messages
+community_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID REFERENCES community_channels(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  parent_message_id UUID REFERENCES community_messages(id), -- for threads
+  content TEXT NOT NULL,
+  image_url TEXT, -- optional attachment
+  is_pinned BOOLEAN DEFAULT false,
+  is_edited BOOLEAN DEFAULT false,
+  is_deleted BOOLEAN DEFAULT false, -- soft delete
+  likes_count INT DEFAULT 0,
+  replies_count INT DEFAULT 0,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+)
+
+CREATE INDEX idx_community_messages_channel ON community_messages(channel_id, created_at DESC);
+CREATE INDEX idx_community_messages_parent ON community_messages(parent_message_id);
+CREATE INDEX idx_community_messages_user ON community_messages(user_id);
+CREATE INDEX idx_community_messages_pinned ON community_messages(channel_id, is_pinned) WHERE is_pinned = true;
+
+-- Message likes
+community_message_likes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  message_id UUID REFERENCES community_messages(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMP DEFAULT NOW(),
+  
+  UNIQUE(message_id, user_id)
+)
+
+CREATE INDEX idx_community_likes_message ON community_message_likes(message_id);
+
+-- Channel membership (for online status tracking)
+community_channel_members (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID REFERENCES community_channels(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  last_seen_at TIMESTAMP DEFAULT NOW(),
+  joined_at TIMESTAMP DEFAULT NOW(),
+  
+  UNIQUE(channel_id, user_id)
+)
+
+CREATE INDEX idx_community_members_channel ON community_channel_members(channel_id);
+CREATE INDEX idx_community_members_online ON community_channel_members(channel_id, last_seen_at) 
+  WHERE last_seen_at > NOW() - INTERVAL '5 minutes';
+
+-- Channel moderators
+community_moderators (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel_id UUID REFERENCES community_channels(id) ON DELETE CASCADE,
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  assigned_at TIMESTAMP DEFAULT NOW(),
+  assigned_by UUID REFERENCES users(id),
+  
+  UNIQUE(channel_id, user_id)
+)
+```
+
+**API Endpoints:**
+
+```
+Community:
+GET    /api/community/channels              - List all channels with stats
+GET    /api/community/channels/:slug        - Get channel details
+
+Messages:
+GET    /api/community/:slug/messages        - Get messages (paginated)
+POST   /api/community/:slug/messages        - Send message
+PATCH  /api/community/messages/:id          - Edit message
+DELETE /api/community/messages/:id          - Delete message
+POST   /api/community/messages/:id/like     - Like message
+DELETE /api/community/messages/:id/like     - Unlike message
+POST   /api/community/messages/:id/report   - Report message
+
+WebSocket Events:
+- 'message:new'       - New message in channel
+- 'message:updated'   - Message edited
+- 'message:deleted'   - Message deleted
+- 'message:liked'     - Message like count changed
+- 'user:joined'       - User joined channel
+- 'user:left'         - User left channel
+- 'typing:start'      - User is typing
+- 'typing:stop'       - User stopped typing
+```
+
+**Scalability Considerations:**
+
+- **Real-time Infrastructure:**
+  - Supabase Realtime OR Socket.io with Redis adapter
+  - Horizontal scaling with multiple WebSocket servers
+  - Presence tracking via Redis with TTL
+  
+- **Message Storage:**
+  - Partition messages table by channel and date
+  - Archive old messages (>90 days) to cold storage
+  - Consider message deletion policy
+  
+- **Rate Limiting:**
+  - 5 messages per minute per user
+  - 30-second cooldown after rapid fire
+  - Temporary ban for abuse
+  
+- **Future Features (V2+):**
+  - Direct messages between users
+  - Private channels for small groups
+  - Voice/video calls
+  - AI-powered moderation
+  - Message translation
+  - Rich media embeds (YouTube, Twitter)
+  - Polls and surveys
+  - Channel bots
 
 ---
 

@@ -1,19 +1,61 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+import { signUp, signInWithGoogle } from "@/app/auth/actions";
 
 export default function SignupPage() {
+    const router = useRouter();
     const [email, setEmail] = useState("");
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
-    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState("");
+    const [isPending, startTransition] = useTransition();
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-        setIsLoading(true);
-        // TODO: Implement signup logic
-        setTimeout(() => setIsLoading(false), 1000);
+        setError("");
+
+        // Client-side validation
+        if (username.length < 3 || username.length > 20) {
+            setError("Username must be 3-20 characters");
+            return;
+        }
+
+        if (!/^[a-zA-Z0-9_]+$/.test(username)) {
+            setError("Username can only contain letters, numbers, and underscores");
+            return;
+        }
+
+        if (password.length < 8) {
+            setError("Password must be at least 8 characters");
+            return;
+        }
+
+        startTransition(async () => {
+            const result = await signUp(email, password, username);
+
+            if (result.error) {
+                setError(result.error);
+            } else {
+                // Redirect to onboarding after successful signup
+                router.push("/welcome");
+                router.refresh();
+            }
+        });
+    };
+
+    const handleGoogleSignIn = () => {
+        startTransition(async () => {
+            const result = await signInWithGoogle();
+
+            if (result.error) {
+                setError(result.error);
+            } else if (result.url) {
+                window.location.href = result.url;
+            }
+        });
     };
 
     return (
@@ -23,6 +65,13 @@ export default function SignupPage() {
                 <h1 className="heading-display text-3xl text-white">Create account</h1>
                 <p className="mt-2 text-gray-500">Join the creative community</p>
             </div>
+
+            {/* Error Display */}
+            {error && (
+                <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-400">
+                    {error}
+                </div>
+            )}
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
@@ -37,6 +86,7 @@ export default function SignupPage() {
                         placeholder="you@example.com"
                         className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-600 transition-colors focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
                         required
+                        disabled={isPending}
                     />
                 </div>
 
@@ -47,13 +97,14 @@ export default function SignupPage() {
                     <input
                         type="text"
                         value={username}
-                        onChange={(e) => setUsername(e.target.value)}
+                        onChange={(e) => setUsername(e.target.value.toLowerCase())}
                         placeholder="yourname"
                         className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-600 transition-colors focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
                         minLength={3}
                         maxLength={20}
                         pattern="[a-zA-Z0-9_]+"
                         required
+                        disabled={isPending}
                     />
                     <p className="mt-1.5 text-xs text-gray-600">
                         3-20 characters, letters, numbers, underscores only
@@ -72,16 +123,17 @@ export default function SignupPage() {
                         className="w-full rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-white placeholder-gray-600 transition-colors focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
                         minLength={8}
                         required
+                        disabled={isPending}
                     />
                     <p className="mt-1.5 text-xs text-gray-600">Minimum 8 characters</p>
                 </div>
 
                 <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isPending}
                     className="btn-primary w-full py-3 text-base disabled:opacity-50"
                 >
-                    {isLoading ? "Creating account..." : "Create Account"}
+                    {isPending ? "Creating account..." : "Create Account"}
                 </button>
             </form>
 
@@ -95,7 +147,9 @@ export default function SignupPage() {
             {/* OAuth */}
             <button
                 type="button"
-                className="btn-secondary flex w-full items-center justify-center gap-3 py-3"
+                onClick={handleGoogleSignIn}
+                disabled={isPending}
+                className="btn-secondary flex w-full items-center justify-center gap-3 py-3 disabled:opacity-50"
             >
                 <svg className="h-5 w-5" viewBox="0 0 24 24">
                     <path
@@ -115,7 +169,7 @@ export default function SignupPage() {
                         d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
                     />
                 </svg>
-                Continue with Google
+                {isPending ? "Connecting..." : "Continue with Google"}
             </button>
 
             {/* Terms */}
