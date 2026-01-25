@@ -2,7 +2,11 @@
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { headers } from "next/headers";
+
+// Get the site URL from environment variable
+const getSiteUrl = () => {
+    return process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+};
 
 export type AuthResult = {
     error?: string;
@@ -98,11 +102,10 @@ export async function signOut(): Promise<void> {
  */
 export async function resetPassword(email: string): Promise<AuthResult> {
     const supabase = await createServerSupabaseClient();
-    const headersList = await headers();
-    const origin = headersList.get("origin") || "http://localhost:3000";
+    const siteUrl = getSiteUrl();
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${origin}/auth/callback?next=/reset-password`,
+        redirectTo: `${siteUrl}/auth/callback?next=/reset-password`,
     });
 
     if (error) {
@@ -117,13 +120,12 @@ export async function resetPassword(email: string): Promise<AuthResult> {
  */
 export async function signInWithGoogle(): Promise<{ url?: string; error?: string }> {
     const supabase = await createServerSupabaseClient();
-    const headersList = await headers();
-    const origin = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+    const siteUrl = getSiteUrl();
 
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-            redirectTo: `${origin}/auth/callback`,
+            redirectTo: `${siteUrl}/auth/callback`,
             queryParams: {
                 access_type: "offline",
                 prompt: "consent",
