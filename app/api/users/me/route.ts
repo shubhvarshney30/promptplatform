@@ -14,7 +14,7 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // Get user profile
+        // Get user profile (without count columns - they don't exist)
         const { data: profile, error } = await supabase
             .from("users")
             .select(`
@@ -27,9 +27,6 @@ export async function GET(request: NextRequest) {
         twitter_handle,
         is_creator,
         verified_badge,
-        posts_count,
-        followers_count,
-        following_count,
         show_liked_posts,
         created_at
       `)
@@ -50,18 +47,37 @@ export async function GET(request: NextRequest) {
             });
         }
 
-        // Get unread notifications count
-        const { count: unreadNotifications } = await supabase
-            .from("notifications")
-            .select("id", { count: "exact", head: true })
-            .eq("recipient_id", user.id)
-            .eq("is_read", false);
+        // Get counts dynamically
+        const [postsResult, followersResult, followingResult, notificationsResult] = await Promise.all([
+            supabase
+                .from("posts")
+                .select("id", { count: "exact", head: true })
+                .eq("user_id", user.id)
+                .eq("is_published", true)
+                .eq("is_deleted", false),
+            supabase
+                .from("user_follows")
+                .select("id", { count: "exact", head: true })
+                .eq("following_id", user.id),
+            supabase
+                .from("user_follows")
+                .select("id", { count: "exact", head: true })
+                .eq("follower_id", user.id),
+            supabase
+                .from("notifications")
+                .select("id", { count: "exact", head: true })
+                .eq("recipient_id", user.id)
+                .eq("is_read", false),
+        ]);
 
         return NextResponse.json({
             success: true,
             data: {
                 ...profile,
-                unread_notifications: unreadNotifications || 0,
+                posts_count: postsResult.count || 0,
+                followers_count: followersResult.count || 0,
+                following_count: followingResult.count || 0,
+                unread_notifications: notificationsResult.count || 0,
             },
         });
     } catch (error) {

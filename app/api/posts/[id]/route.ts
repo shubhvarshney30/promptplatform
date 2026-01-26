@@ -23,9 +23,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
           id,
           username,
           profile_picture_url,
-          bio,
-          followers_count,
-          posts_count
+          bio
         )
       `)
             .eq("id", id)

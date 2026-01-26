@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         // Get current user
         const { data: { user: currentUser } } = await supabase.auth.getUser();
 
-        // Fetch user profile
+        // Fetch user profile (without count columns - they don't exist)
         const { data: profile, error } = await supabase
             .from("users")
             .select(`
@@ -27,9 +27,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         twitter_handle,
         is_creator,
         verified_badge,
-        posts_count,
-        followers_count,
-        following_count,
         created_at
       `)
             .eq("username", username)
@@ -42,6 +39,24 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                 { status: 404 }
             );
         }
+
+        // Get counts dynamically
+        const [postsResult, followersResult, followingResult] = await Promise.all([
+            supabase
+                .from("posts")
+                .select("id", { count: "exact", head: true })
+                .eq("user_id", profile.id)
+                .eq("is_published", true)
+                .eq("is_deleted", false),
+            supabase
+                .from("user_follows")
+                .select("id", { count: "exact", head: true })
+                .eq("following_id", profile.id),
+            supabase
+                .from("user_follows")
+                .select("id", { count: "exact", head: true })
+                .eq("follower_id", profile.id),
+        ]);
 
         // Check if current user is following this profile
         let is_following = false;
@@ -76,6 +91,9 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             success: true,
             data: {
                 ...profile,
+                posts_count: postsResult.count || 0,
+                followers_count: followersResult.count || 0,
+                following_count: followingResult.count || 0,
                 is_following,
                 is_own_profile,
                 recent_posts: recentPosts || [],
@@ -105,7 +123,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
             );
         }
 
-        // Verify ownership
+        // Check if updating own profile
         const { data: profile } = await supabase
             .from("users")
             .select("id")
@@ -114,42 +132,26 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
         if (!profile || profile.id !== user.id) {
             return NextResponse.json(
-                { success: false, error: { code: "FORBIDDEN", message: "You can only edit your own profile" } },
+                { success: false, error: { code: "FORBIDDEN", message: "Cannot update other users" } },
                 { status: 403 }
             );
         }
 
         const body = await request.json();
-        const allowedFields = [
-            "username", "bio", "profile_picture_url", "website_url", "twitter_handle", "show_liked_posts"
-        ];
+        const allowedFields = ["bio", "website_url", "twitter_handle", "profile_picture_url"];
+        const updateData: Record<string, unknown> = {};
 
-        const updates: Record<string, unknown> = {};
         for (const field of allowedFields) {
-            if (body[field] !== undefined) {
-                updates[field] = body[field];
+            if (field in body) {
+                updateData[field] = body[field];
             }
         }
 
-        // If updating username, check availability
-        if (updates.username && updates.username !== username) {
-            const { data: existing } = await supabase
-                .from("users")
-                .select("id")
-                .eq("username", updates.username)
-                .single();
+        updateData.updated_at = new Date().toISOString();
 
-            if (existing) {
-                return NextResponse.json(
-                    { success: false, error: { code: "CONFLICT", message: "Username already taken" } },
-                    { status: 409 }
-                );
-            }
-        }
-
-        const { data: updatedProfile, error } = await supabase
+        const { data: updated, error } = await supabase
             .from("users")
-            .update(updates)
+            .update(updateData)
             .eq("id", user.id)
             .select()
             .single();
@@ -163,7 +165,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
 
         return NextResponse.json({
             success: true,
-            data: updatedProfile,
+            data: updated,
             message: "Profile updated successfully",
         });
     } catch (error) {
