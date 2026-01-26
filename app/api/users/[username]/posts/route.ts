@@ -23,7 +23,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             .from("users")
             .select("id")
             .eq("username", username)
-            .eq("is_active", true)
             .single();
 
         if (!targetUser) {

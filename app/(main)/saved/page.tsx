@@ -1,26 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { PostGridSkeleton } from "@/components/ui/Loader";
-
-interface SavedPost {
-    id: string;
-    post_id: string;
-    created_at: string;
-    posts: {
-        id: string;
-        title: string;
-        image_url: string;
-        thumbnail_url?: string;
-        ai_tool: string;
-        user_id: string;
-        users: {
-            username: string;
-        };
-    };
-}
+import { BookmarkIcon, XIcon, HeartIcon } from "@/components/ui/Icons";
 
 interface Post {
     id: string;
@@ -35,14 +19,12 @@ export default function SavedPage() {
     const router = useRouter();
     const [posts, setPosts] = useState<Post[]>([]);
     const [loading, setLoading] = useState(true);
-    const [sortBy, setSortBy] = useState<"recent" | "oldest">("recent");
 
     useEffect(() => {
         async function fetchSaved() {
             try {
                 setLoading(true);
 
-                // First check if user is authenticated
                 const meRes = await fetch("/api/users/me");
                 const meData = await meRes.json();
 
@@ -51,7 +33,6 @@ export default function SavedPage() {
                     return;
                 }
 
-                // Fetch saved posts
                 const res = await fetch("/api/posts/saved");
                 const data = await res.json();
 
@@ -68,7 +49,9 @@ export default function SavedPage() {
         fetchSaved();
     }, [router]);
 
-    const handleUnsave = async (postId: string) => {
+    const handleUnsave = async (postId: string, e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
         try {
             const res = await fetch(`/api/posts/${postId}/save`, { method: "POST" });
             const data = await res.json();
@@ -81,94 +64,80 @@ export default function SavedPage() {
         }
     };
 
-    const sortedPosts = [...posts].sort((a, b) => {
-        // For now just return as-is since we'd need created_at from save
-        return 0;
-    });
-
     if (loading) {
         return (
-            <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h1 className="heading-display text-2xl text-white md:text-3xl">🔖 Saved</h1>
-                        <p className="mt-1 text-gray-500">Loading...</p>
-                    </div>
+            <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                    <BookmarkIcon filled className="h-5 w-5 text-gray-400" />
+                    <h1 className="text-lg font-semibold text-white">Saved</h1>
                 </div>
-                <PostGridSkeleton count={6} />
+                <PostGridSkeleton count={8} />
             </div>
         );
     }
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
+        <div className="space-y-4">
+            {/* Compact Header */}
             <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="heading-display text-2xl text-white md:text-3xl">🔖 Saved</h1>
-                    <p className="mt-1 text-gray-500">{posts.length} items saved</p>
+                <div className="flex items-center gap-2">
+                    <BookmarkIcon filled className="h-5 w-5 text-gray-400" />
+                    <h1 className="text-lg font-semibold text-white">Saved</h1>
+                    <span className="text-xs text-gray-500">{posts.length} items</span>
                 </div>
-                <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value as "recent" | "oldest")}
-                    className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-white focus:border-[#A7F175]/50 focus:outline-none"
-                >
-                    <option value="recent" className="bg-black">Most Recent</option>
-                    <option value="oldest" className="bg-black">Oldest First</option>
-                </select>
             </div>
 
-            {/* Saved Grid */}
+            {/* Saved Grid - Compact */}
             {posts.length > 0 ? (
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {sortedPosts.map((post) => (
-                        <article
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                    {posts.map((post) => (
+                        <Link
                             key={post.id}
-                            className="group overflow-hidden rounded-xl border border-white/5 bg-white/[0.02] transition-all hover:border-white/10"
+                            href={`/post/${post.id}`}
+                            className="group relative cursor-pointer overflow-hidden rounded-lg"
                         >
-                            <Link href={`/post/${post.id}`} className="block aspect-[3/4] overflow-hidden relative">
+                            <div className="aspect-square overflow-hidden">
                                 <img
                                     src={post.thumbnail_url || post.image_url}
                                     alt={post.title}
-                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                                     loading="lazy"
                                 />
-                                {/* Unsave button */}
-                                <button
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        handleUnsave(post.id);
-                                    }}
-                                    className="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white opacity-0 transition-opacity group-hover:opacity-100 hover:bg-black/70"
-                                    title="Remove from saved"
-                                >
-                                    ✕
-                                </button>
-                            </Link>
-                            <div className="p-4">
-                                <Link href={`/post/${post.id}`}>
-                                    <h3 className="line-clamp-1 font-medium text-white group-hover:text-[#A7F175]">
-                                        {post.title}
-                                    </h3>
-                                </Link>
-                                <div className="mt-2 flex items-center justify-between text-sm text-gray-500">
-                                    <Link href={`/profile/${post.username}`} className="hover:text-gray-300">
-                                        @{post.username}
-                                    </Link>
-                                    <span className="text-xs">{post.ai_tool}</span>
-                                </div>
                             </div>
-                        </article>
+
+                            {/* Hover Overlay */}
+                            <div className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                                <button
+                                    onClick={(e) => handleUnsave(post.id, e)}
+                                    className="flex cursor-pointer items-center gap-1 rounded-lg bg-white/20 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:bg-white/30"
+                                >
+                                    <XIcon className="h-3 w-3" />
+                                    Remove
+                                </button>
+                            </div>
+
+                            {/* AI Tool Badge */}
+                            <div className="absolute left-1.5 top-1.5">
+                                <span className="rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-medium text-white/80 backdrop-blur-sm">
+                                    {post.ai_tool}
+                                </span>
+                            </div>
+                        </Link>
                     ))}
                 </div>
             ) : (
-                <div className="py-16 text-center">
-                    <div className="text-5xl">🔖</div>
-                    <h2 className="mt-4 text-lg font-semibold text-white">No saved posts yet</h2>
-                    <p className="mt-2 text-gray-500">
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="mb-3 rounded-full bg-white/5 p-4">
+                        <BookmarkIcon className="h-6 w-6 text-gray-500" />
+                    </div>
+                    <h2 className="text-sm font-medium text-white">No saved posts yet</h2>
+                    <p className="mt-1 text-xs text-gray-500">
                         Save prompts you love to view them later
                     </p>
-                    <Link href="/explore" className="btn-primary mt-6 inline-block">
+                    <Link
+                        href="/explore"
+                        className="mt-4 cursor-pointer rounded-lg bg-[#A7F175] px-4 py-2 text-xs font-medium text-black transition-colors hover:bg-[#95d966]"
+                    >
                         Explore prompts
                     </Link>
                 </div>

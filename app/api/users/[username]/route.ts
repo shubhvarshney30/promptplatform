@@ -9,38 +9,122 @@ interface RouteParams {
 export async function GET(request: NextRequest, { params }: RouteParams) {
     try {
         const { username } = await params;
+        console.log("Fetching profile for username:", username);
+
         const supabase = await createServerSupabaseClient();
 
         // Get current user
         const { data: { user: currentUser } } = await supabase.auth.getUser();
 
-        // Fetch user profile (without count columns - they don't exist)
+        // Fetch user profile - simple query without is_active filter
         const { data: profile, error } = await supabase
             .from("users")
             .select(`
-        id,
-        username,
-        email,
-        profile_picture_url,
-        bio,
-        website_url,
-        twitter_handle,
-        is_creator,
-        verified_badge,
-        created_at
-      `)
+                id,
+                username,
+                email,
+                profile_picture_url,
+                bio,
+                website_url,
+                twitter_handle,
+                is_creator,
+                verified_badge,
+                is_active,
+                created_at
+            `)
             .eq("username", username)
-            .eq("is_active", true)
             .single();
 
-        if (error || !profile) {
+        console.log("Profile query result:", { profile: !!profile, error: error?.message });
+
+        // If user is deactivated, return not found
+        if (profile && profile.is_active === false) {
             return NextResponse.json(
                 { success: false, error: { code: "NOT_FOUND", message: "User not found" } },
                 { status: 404 }
             );
         }
 
-        // Get counts dynamically
+        // If not found, try to create for current user if it's their own profile
+        if (error || !profile) {
+
+            // If current user exists and this might be their profile, try to create
+            if (currentUser) {
+                const possibleUsername = currentUser.user_metadata?.full_name?.toLowerCase().replace(/\s+/g, "_") ||
+                    currentUser.email?.split("@")[0] ||
+                    `user_${currentUser.id.slice(0, 8)}`;
+
+                if (username === possibleUsername || currentUser.user_metadata?.username === username) {
+                    // Check if user exists by ID
+                    const { data: existingUser } = await supabase
+                        .from("users")
+                        .select("*")
+                        .eq("id", currentUser.id)
+                        .single();
+
+                    if (existingUser) {
+                        // User exists with different username, return their profile
+                        const [postsResult, followersResult, followingResult] = await Promise.all([
+                            supabase.from("posts").select("id", { count: "exact", head: true })
+                                .eq("user_id", existingUser.id).eq("is_published", true).eq("is_deleted", false),
+                            supabase.from("user_follows").select("id", { count: "exact", head: true })
+                                .eq("following_id", existingUser.id),
+                            supabase.from("user_follows").select("id", { count: "exact", head: true })
+                                .eq("follower_id", existingUser.id),
+                        ]);
+
+                        return NextResponse.json({
+                            success: true,
+                            data: {
+                                ...existingUser,
+                                posts_count: postsResult.count || 0,
+                                followers_count: followersResult.count || 0,
+                                following_count: followingResult.count || 0,
+                                is_following: false,
+                                is_own_profile: true,
+                                recent_posts: [],
+                            },
+                        });
+                    } else {
+                        // Create new user profile
+                        const { data: newUser, error: createError } = await supabase
+                            .from("users")
+                            .insert({
+                                id: currentUser.id,
+                                email: currentUser.email,
+                                username: username,
+                                profile_picture_url: currentUser.user_metadata?.avatar_url,
+                                auth_provider: currentUser.app_metadata?.provider || "email",
+                            })
+                            .select()
+                            .single();
+
+                        if (newUser) {
+                            return NextResponse.json({
+                                success: true,
+                                data: {
+                                    ...newUser,
+                                    posts_count: 0,
+                                    followers_count: 0,
+                                    following_count: 0,
+                                    is_following: false,
+                                    is_own_profile: true,
+                                    recent_posts: [],
+                                },
+                            });
+                        }
+                    }
+                }
+            }
+
+            console.log("User not found:", username, "Error:", error?.message);
+            return NextResponse.json(
+                { success: false, error: { code: "NOT_FOUND", message: "User not found" } },
+                { status: 404 }
+            );
+        }
+
+        // User found - get counts dynamically
         const [postsResult, followersResult, followingResult] = await Promise.all([
             supabase
                 .from("posts")
@@ -77,8 +161,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             }
         }
 
-        // Get recent posts
-        const { data: recentPosts } = await supabase
+        // Get recent posts - with debug logging
+        const { data: recentPosts, error: postsError } = await supabase
             .from("posts")
             .select("id, title, image_url, thumbnail_url, likes_count, created_at")
             .eq("user_id", profile.id)
@@ -86,6 +170,13 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             .eq("is_deleted", false)
             .order("created_at", { ascending: false })
             .limit(6);
+
+        console.log("Recent posts query:", {
+            userId: profile.id,
+            count: recentPosts?.length || 0,
+            error: postsError?.message,
+            posts: recentPosts
+        });
 
         return NextResponse.json({
             success: true,

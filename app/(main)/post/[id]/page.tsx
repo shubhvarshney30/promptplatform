@@ -265,7 +265,7 @@ export default function PostDetailPage() {
                                 @{post.user.username}
                             </Link>
                             <p className="text-sm text-gray-500">
-                                {post.user.followers_count.toLocaleString()} followers
+                                {(post.user.followers_count || 0).toLocaleString()} followers
                             </p>
                         </div>
                         {!post.is_owner && (
@@ -348,7 +348,7 @@ export default function PostDetailPage() {
                             </span>
                         )}
                         <span className="rounded-full bg-white/5 px-3 py-1.5 text-sm text-gray-400">
-                            👁️ {post.views_count.toLocaleString()} views
+                            👁️ {(post.views_count || 0).toLocaleString()} views
                         </span>
                     </div>
 

@@ -166,6 +166,36 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        // Ensure user exists in users table (fix FK constraint issue)
+        const { data: existingUser } = await supabase
+            .from("users")
+            .select("id")
+            .eq("id", user.id)
+            .single();
+
+        if (!existingUser) {
+            // Create user entry if it doesn't exist
+            const username = user.user_metadata?.full_name?.toLowerCase().replace(/\s+/g, "_") ||
+                user.email?.split("@")[0] ||
+                `user_${user.id.slice(0, 8)}`;
+
+            const { error: createUserError } = await supabase.from("users").insert({
+                id: user.id,
+                email: user.email,
+                username,
+                profile_picture_url: user.user_metadata?.avatar_url,
+                auth_provider: user.app_metadata?.provider || "email",
+            });
+
+            if (createUserError) {
+                console.error("Failed to create user:", createUserError);
+                return NextResponse.json(
+                    { success: false, error: { code: "USER_CREATE_ERROR", message: "Failed to create user profile" } },
+                    { status: 500 }
+                );
+            }
+        }
+
         const body = await request.json();
         const {
             title,

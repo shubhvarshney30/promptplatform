@@ -43,31 +43,39 @@ export default function ProfilePage() {
     const [cursor, setCursor] = useState<string | null>(null);
     const [hasMore, setHasMore] = useState(true);
     const [followLoading, setFollowLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
 
     // Fetch profile
     useEffect(() => {
         async function fetchProfile() {
             try {
                 setLoading(true);
+                setError(null);
                 const res = await fetch(`/api/users/${username}`);
                 const data = await res.json();
+
+                console.log("Profile API response:", data); // Debug log
 
                 if (data.success) {
                     setProfile(data.data);
                     setPosts(data.data.recent_posts || []);
                 } else {
-                    // User not found
-                    router.push("/feed");
+                    // Show error instead of redirecting
+                    setError(data.error?.message || "User not found");
+                    console.error("Profile fetch failed:", data.error);
                 }
             } catch (error) {
                 console.error("Failed to fetch profile:", error);
+                setError("Failed to load profile");
             } finally {
                 setLoading(false);
             }
         }
 
-        fetchProfile();
-    }, [username, router]);
+        if (username) {
+            fetchProfile();
+        }
+    }, [username]);
 
     // Fetch more posts
     const fetchPosts = useCallback(async (reset = false) => {
@@ -133,7 +141,11 @@ export default function ProfilePage() {
     if (!profile) {
         return (
             <div className="text-center py-16">
-                <p className="text-gray-500">User not found</p>
+                <div className="text-5xl mb-4">😕</div>
+                <p className="text-gray-500">{error || "User not found"}</p>
+                <Link href="/feed" className="btn-secondary mt-4 inline-block">
+                    Back to Feed
+                </Link>
             </div>
         );
     }

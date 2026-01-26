@@ -34,15 +34,51 @@ export async function GET(request: NextRequest) {
             .single();
 
         if (error || !profile) {
-            // User exists in auth but not in users table - might need to create
+            // User exists in auth but not in users table - create the profile
+            const generatedUsername = user.user_metadata?.full_name?.toLowerCase().replace(/\s+/g, "_") ||
+                user.email?.split("@")[0] ||
+                `user_${user.id.slice(0, 8)}`;
+
+            const { data: newProfile, error: createError } = await supabase
+                .from("users")
+                .insert({
+                    id: user.id,
+                    email: user.email,
+                    username: generatedUsername,
+                    profile_picture_url: user.user_metadata?.avatar_url,
+                    auth_provider: user.app_metadata?.provider || "email",
+                    is_active: true,
+                })
+                .select()
+                .single();
+
+            if (createError) {
+                console.error("Failed to create user profile:", createError);
+                // Return fallback data if creation fails
+                return NextResponse.json({
+                    success: true,
+                    data: {
+                        id: user.id,
+                        email: user.email,
+                        username: generatedUsername,
+                        profile_picture_url: user.user_metadata?.avatar_url,
+                        needs_profile_setup: true,
+                        posts_count: 0,
+                        followers_count: 0,
+                        following_count: 0,
+                    },
+                });
+            }
+
+            // Return the newly created profile
             return NextResponse.json({
                 success: true,
                 data: {
-                    id: user.id,
-                    email: user.email,
-                    username: user.user_metadata?.username,
-                    profile_picture_url: user.user_metadata?.avatar_url,
-                    needs_profile_setup: true,
+                    ...newProfile,
+                    posts_count: 0,
+                    followers_count: 0,
+                    following_count: 0,
+                    unread_notifications: 0,
                 },
             });
         }

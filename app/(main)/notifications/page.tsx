@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { NotificationListSkeleton } from "@/components/ui/Loader";
+import { BellIcon, HeartIcon, CommentIcon, UserIcon, ReplyIcon, AtSymbolIcon } from "@/components/ui/Icons";
 
 interface Notification {
     id: string;
@@ -20,13 +21,13 @@ interface Notification {
     };
 }
 
-const notificationIcons: Record<string, string> = {
-    like: "❤️",
-    comment: "💬",
-    follow: "👤",
-    reply: "↩️",
-    mention: "@",
-    system: "🔔",
+const notificationIcons: Record<string, React.FC<{ className?: string }>> = {
+    like: HeartIcon,
+    comment: CommentIcon,
+    follow: UserIcon,
+    reply: ReplyIcon,
+    mention: AtSymbolIcon,
+    system: BellIcon,
 };
 
 const notificationText: Record<string, string> = {
@@ -95,9 +96,10 @@ export default function NotificationsPage() {
 
     if (loading) {
         return (
-            <div className="space-y-6">
-                <div className="flex items-center justify-between">
-                    <h1 className="heading-display text-2xl text-white md:text-3xl">🔔 Notifications</h1>
+            <div className="space-y-4">
+                <div className="flex items-center gap-2">
+                    <BellIcon className="h-5 w-5 text-gray-400" />
+                    <h1 className="text-lg font-semibold text-white">Notifications</h1>
                 </div>
                 <NotificationListSkeleton count={5} />
             </div>
@@ -105,82 +107,90 @@ export default function NotificationsPage() {
     }
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
+        <div className="space-y-4">
+            {/* Compact Header */}
             <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="heading-display text-2xl text-white md:text-3xl">🔔 Notifications</h1>
+                <div className="flex items-center gap-2">
+                    <BellIcon className="h-5 w-5 text-gray-400" />
+                    <h1 className="text-lg font-semibold text-white">Notifications</h1>
                     {unreadCount > 0 && (
-                        <p className="mt-1 text-gray-500">{unreadCount} unread</p>
+                        <span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {unreadCount}
+                        </span>
                     )}
                 </div>
                 {unreadCount > 0 && (
                     <button
                         onClick={markAllAsRead}
-                        className="text-sm text-[#A7F175] transition-colors hover:text-[#8BD95E]"
+                        className="cursor-pointer text-xs text-[#A7F175] transition-colors hover:text-[#8BD95E]"
                     >
-                        Mark all as read
+                        Mark all read
                     </button>
                 )}
             </div>
 
             {/* Notifications List */}
             {notifications.length > 0 ? (
-                <div className="space-y-2">
-                    {notifications.map((notification) => (
-                        <Link
-                            key={notification.id}
-                            href={getNotificationLink(notification)}
-                            className={`flex items-start gap-4 rounded-xl p-4 transition-colors ${notification.is_read
-                                ? "bg-white/[0.02] hover:bg-white/[0.04]"
-                                : "bg-[#A7F175]/5 border-l-2 border-[#A7F175]"
-                                }`}
-                        >
-                            {/* Actor Avatar */}
-                            {notification.actor?.profile_picture_url ? (
-                                <img
-                                    src={notification.actor.profile_picture_url}
-                                    alt={notification.actor.username}
-                                    className="h-10 w-10 shrink-0 rounded-full object-cover"
-                                />
-                            ) : (
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg">
-                                    {notificationIcons[notification.notification_type] || "🔔"}
+                <div className="space-y-1">
+                    {notifications.map((notification) => {
+                        const IconComponent = notificationIcons[notification.notification_type] || BellIcon;
+                        return (
+                            <Link
+                                key={notification.id}
+                                href={getNotificationLink(notification)}
+                                className={`flex cursor-pointer items-center gap-3 rounded-lg p-3 transition-all duration-200 ${notification.is_read
+                                    ? "bg-white/[0.02] hover:bg-white/[0.04]"
+                                    : "border-l-2 border-[#A7F175] bg-[#A7F175]/5"
+                                    }`}
+                            >
+                                {/* Actor Avatar or Icon */}
+                                {notification.actor?.profile_picture_url ? (
+                                    <img
+                                        src={notification.actor.profile_picture_url}
+                                        alt={notification.actor.username}
+                                        className="h-9 w-9 shrink-0 rounded-full object-cover"
+                                    />
+                                ) : (
+                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10">
+                                        <IconComponent className="h-4 w-4 text-gray-400" />
+                                    </div>
+                                )}
+
+                                {/* Content */}
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-sm text-gray-300">
+                                        {notification.actor && (
+                                            <span className="font-medium text-white">
+                                                @{notification.actor.username}
+                                            </span>
+                                        )}{" "}
+                                        {notification.content || notificationText[notification.notification_type]}
+                                    </p>
+                                    <p className="mt-0.5 text-xs text-gray-600">
+                                        {new Date(notification.created_at).toLocaleDateString("en-US", {
+                                            month: "short",
+                                            day: "numeric",
+                                            hour: "numeric",
+                                            minute: "2-digit",
+                                        })}
+                                    </p>
                                 </div>
-                            )}
 
-                            {/* Content */}
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm text-gray-300">
-                                    {notification.actor && (
-                                        <span className="font-medium text-white">
-                                            @{notification.actor.username}
-                                        </span>
-                                    )}{" "}
-                                    {notification.content || notificationText[notification.notification_type]}
-                                </p>
-                                <p className="mt-1 text-xs text-gray-600">
-                                    {new Date(notification.created_at).toLocaleDateString("en-US", {
-                                        month: "short",
-                                        day: "numeric",
-                                        hour: "numeric",
-                                        minute: "2-digit",
-                                    })}
-                                </p>
-                            </div>
-
-                            {/* Icon indicator */}
-                            <div className="text-lg">
-                                {notificationIcons[notification.notification_type] || "🔔"}
-                            </div>
-                        </Link>
-                    ))}
+                                {/* Icon indicator */}
+                                <div className={`shrink-0 ${notification.notification_type === 'like' ? 'text-red-400' : 'text-gray-500'}`}>
+                                    <IconComponent className="h-4 w-4" />
+                                </div>
+                            </Link>
+                        );
+                    })}
                 </div>
             ) : (
-                <div className="py-16 text-center">
-                    <div className="text-5xl">🔔</div>
-                    <h2 className="mt-4 text-lg font-semibold text-white">No notifications yet</h2>
-                    <p className="mt-2 text-gray-500">
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="mb-3 rounded-full bg-white/5 p-4">
+                        <BellIcon className="h-6 w-6 text-gray-500" />
+                    </div>
+                    <h2 className="text-sm font-medium text-white">No notifications yet</h2>
+                    <p className="mt-1 text-xs text-gray-500">
                         When someone interacts with your content, you&apos;ll see it here
                     </p>
                 </div>

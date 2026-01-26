@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useEffect } from "react";
+import { SparklesIcon, PhotoIcon, UserIcon, CubeIcon, MegaphoneIcon, CodeIcon, HeartIcon, ChevronRightIcon } from "@/components/ui/Icons";
 
 interface Post {
     id: string;
@@ -18,12 +19,12 @@ interface Post {
 }
 
 const categories = [
-    { id: "ai-art", label: "AI Art", icon: "🎨" },
-    { id: "photography", label: "Photography", icon: "📷" },
-    { id: "character-design", label: "Characters", icon: "👤" },
-    { id: "product-design", label: "Product", icon: "📦" },
-    { id: "marketing", label: "Marketing", icon: "📝" },
-    { id: "code-generation", label: "Code", icon: "💻" },
+    { id: "ai-art", label: "AI Art", Icon: SparklesIcon },
+    { id: "photography", label: "Photography", Icon: PhotoIcon },
+    { id: "character-design", label: "Characters", Icon: UserIcon },
+    { id: "product-design", label: "Product", Icon: CubeIcon },
+    { id: "marketing", label: "Marketing", Icon: MegaphoneIcon },
+    { id: "code-generation", label: "Code", Icon: CodeIcon },
 ];
 
 const popularTags = [
@@ -54,44 +55,40 @@ export default function ExplorePage() {
     }, []);
 
     return (
-        <div className="space-y-10">
-            {/* Header */}
-            <div>
-                <h1 className="heading-display text-2xl text-white md:text-3xl">Explore</h1>
-                <p className="mt-2 text-gray-500">Discover amazing prompts by category</p>
+        <div className="space-y-6">
+            {/* Compact Header */}
+            <div className="flex items-center justify-between">
+                <h1 className="text-lg font-semibold text-white">Explore</h1>
             </div>
 
-            {/* Categories Grid */}
+            {/* Categories - Compact Grid */}
             <section>
-                <h2 className="mb-4 text-lg font-semibold text-white">Categories</h2>
-                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-500">Categories</h2>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
                     {categories.map((cat) => (
                         <Link
                             key={cat.id}
                             href={`/feed?category=${cat.id}`}
-                            className="group flex items-center gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-4 transition-all hover:border-white/10 hover:bg-white/[0.05]"
+                            className="group flex cursor-pointer flex-col items-center gap-2 rounded-lg border border-white/5 bg-white/[0.02] p-3 transition-all duration-200 hover:border-white/10 hover:bg-white/[0.05]"
                         >
-                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-white/5 text-2xl transition-transform group-hover:scale-110">
-                                {cat.icon}
+                            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-white/5 text-gray-400 transition-colors group-hover:bg-[#A7F175]/10 group-hover:text-[#A7F175]">
+                                <cat.Icon className="h-4 w-4" />
                             </div>
-                            <div>
-                                <p className="font-medium text-white">{cat.label}</p>
-                                <p className="text-sm text-gray-500">Browse prompts</p>
-                            </div>
+                            <span className="text-xs font-medium text-gray-400 group-hover:text-white">{cat.label}</span>
                         </Link>
                     ))}
                 </div>
             </section>
 
-            {/* Popular Tags */}
+            {/* Popular Tags - Horizontal Scroll */}
             <section>
-                <h2 className="mb-4 text-lg font-semibold text-white">Popular Tags</h2>
-                <div className="flex flex-wrap gap-2">
+                <h2 className="mb-3 text-xs font-medium uppercase tracking-wider text-gray-500">Popular Tags</h2>
+                <div className="flex flex-wrap gap-1.5">
                     {popularTags.map((tag) => (
                         <Link
                             key={tag}
                             href={`/search?q=${encodeURIComponent(tag)}`}
-                            className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-sm text-gray-400 transition-all hover:border-[#A7F175]/50 hover:bg-[#A7F175]/10 hover:text-[#A7F175]"
+                            className="cursor-pointer rounded-md bg-white/5 px-2.5 py-1 text-xs text-gray-400 transition-all duration-200 hover:bg-[#A7F175]/10 hover:text-[#A7F175]"
                         >
                             #{tag}
                         </Link>
@@ -99,41 +96,42 @@ export default function ExplorePage() {
                 </div>
             </section>
 
-            {/* Featured */}
+            {/* Featured - Compact Grid */}
             <section>
-                <div className="mb-4 flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-white">Featured Today</h2>
-                    <Link href="/trending" className="text-sm text-[#A7F175] hover:text-[#8BD95E]">
-                        View all →
+                <div className="mb-3 flex items-center justify-between">
+                    <h2 className="text-xs font-medium uppercase tracking-wider text-gray-500">Featured Today</h2>
+                    <Link href="/trending" className="flex cursor-pointer items-center gap-1 text-xs text-[#A7F175] hover:text-[#8BD95E]">
+                        View all <ChevronRightIcon className="h-3 w-3" />
                     </Link>
                 </div>
 
                 {loading ? (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {[...Array(4)].map((_, i) => (
-                            <div key={i} className="aspect-[3/4] animate-pulse rounded-xl bg-white/5" />
+                            <div key={i} className="aspect-square animate-pulse rounded-lg bg-white/5" />
                         ))}
                     </div>
                 ) : featuredPosts.length === 0 ? (
-                    <p className="text-gray-500">No featured posts yet</p>
+                    <p className="text-sm text-gray-500">No featured posts yet</p>
                 ) : (
-                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                         {featuredPosts.slice(0, 4).map((post) => (
                             <Link
                                 key={post.id}
                                 href={`/post/${post.id}`}
-                                className="group relative aspect-[3/4] overflow-hidden rounded-xl"
+                                className="group relative aspect-square cursor-pointer overflow-hidden rounded-lg"
                             >
                                 <img
                                     src={post.thumbnail_url || post.image_url}
                                     alt={post.title}
-                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                                     loading="lazy"
                                 />
-                                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-                                <div className="absolute bottom-0 left-0 right-0 translate-y-4 p-4 opacity-0 transition-all group-hover:translate-y-0 group-hover:opacity-100">
-                                    <p className="text-sm font-medium text-white line-clamp-2">{post.title}</p>
-                                    <p className="text-xs text-gray-400 mt-1">by @{post.user.username}</p>
+                                <div className="absolute inset-0 flex items-center justify-center bg-black/60 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                                    <div className="flex items-center gap-1 text-white">
+                                        <HeartIcon filled className="h-4 w-4" />
+                                        <span className="text-sm font-medium">{post.likes_count}</span>
+                                    </div>
                                 </div>
                             </Link>
                         ))}

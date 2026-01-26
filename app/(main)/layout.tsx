@@ -1,6 +1,6 @@
 "use client";
 
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
@@ -10,26 +10,89 @@ interface MainLayoutProps {
     children: ReactNode;
 }
 
-const navLinks = [
-    { href: "/feed", label: "Feed", icon: "🏠" },
-    { href: "/explore", label: "Explore", icon: "🔍" },
-    { href: "/trending", label: "Trending", icon: "🔥" },
-    { href: "/community", label: "Community", icon: "💬" },
-];
+// SVG Icon Components - Clean, consistent icons like Instagram
+const HomeIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill={active ? "currentColor" : "none"} stroke="currentColor" strokeWidth={active ? 0 : 1.5} className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+    </svg>
+);
 
-const sidebarLinks = [
-    { href: "/feed", label: "Home", icon: "🏠" },
-    { href: "/explore", label: "Explore", icon: "🔍" },
-    { href: "/trending", label: "Trending", icon: "🔥" },
-    { href: "/community", label: "Community", icon: "💬" },
-    { href: "/saved", label: "Saved", icon: "🔖" },
-    { href: "/create", label: "Create", icon: "➕" },
-];
+const SearchIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={active ? 2.5 : 1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
+    </svg>
+);
+
+const ExploreIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill={active ? "currentColor" : "none"} viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582m15.686 0A11.953 11.953 0 0112 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0121 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0112 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 013 12c0-1.605.42-3.113 1.157-4.418" />
+    </svg>
+);
+
+const TrendingIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill={active ? "currentColor" : "none"} viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15.362 5.214A8.252 8.252 0 0112 21 8.25 8.25 0 016.038 7.048 8.287 8.287 0 009 9.6a8.983 8.983 0 013.361-6.867 8.21 8.21 0 003 2.48z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 18a3.75 3.75 0 00.495-7.467 5.99 5.99 0 00-1.925 3.546 5.974 5.974 0 01-2.133-1A3.75 3.75 0 0012 18z" />
+    </svg>
+);
+
+const NotificationsIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill={active ? "currentColor" : "none"} viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+    </svg>
+);
+
+const CreateIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={active ? 2 : 1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+    </svg>
+);
+
+const SavedIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill={active ? "currentColor" : "none"} viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
+    </svg>
+);
+
+const ProfileIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill={active ? "currentColor" : "none"} viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17.982 18.725A7.488 7.488 0 0012 15.75a7.488 7.488 0 00-5.982 2.975m11.963 0a9 9 0 10-11.963 0m11.963 0A8.966 8.966 0 0112 21a8.966 8.966 0 01-5.982-2.275M15 9.75a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+);
+
+const SettingsIcon = ({ active }: { active?: boolean }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+    </svg>
+);
+
+const MoreIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6.75h16.5M3.75 12h16.5m-16.5 5.25h16.5" />
+    </svg>
+);
+
+const LogoutIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75" />
+    </svg>
+);
+
+// Logo Component
+const LogoIcon = () => (
+    <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-7 w-7">
+        <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" strokeWidth="2" />
+        <circle cx="12" cy="12" r="5" stroke="currentColor" strokeWidth="2" />
+        <circle cx="18" cy="6" r="1.5" fill="currentColor" />
+    </svg>
+);
 
 export default function MainLayout({ children }: MainLayoutProps) {
     const pathname = usePathname();
     const router = useRouter();
     const { user, isLoading, isAuthenticated } = useAuth();
+    const [showMoreMenu, setShowMoreMenu] = useState(false);
 
     const handleLogout = async () => {
         await signOut();
@@ -40,200 +103,193 @@ export default function MainLayout({ children }: MainLayoutProps) {
     // Get user display info
     const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
     const avatarUrl = user?.user_metadata?.avatar_url;
+    const username = user?.user_metadata?.username || user?.email?.split("@")[0];
+
+    // Main navigation links
+    const mainNavLinks = [
+        { href: "/feed", label: "Home", Icon: HomeIcon },
+        { href: "/search", label: "Search", Icon: SearchIcon },
+        { href: "/explore", label: "Explore", Icon: ExploreIcon },
+        { href: "/trending", label: "Trending", Icon: TrendingIcon },
+        { href: "/notifications", label: "Notifications", Icon: NotificationsIcon, badge: true },
+        { href: "/create", label: "Create", Icon: CreateIcon },
+        { href: "/saved", label: "Saved", Icon: SavedIcon },
+    ];
 
     return (
         <div className="relative min-h-screen bg-black">
-            {/* Header */}
-            <header className="sticky top-0 z-50 border-b border-white/5 bg-black/80 backdrop-blur-md">
-                <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 lg:px-6">
-                    {/* Logo */}
-                    <Link href="/" className="flex items-center gap-2">
-                        <span className="text-xl font-semibold tracking-tight text-white">PromptGo</span>
-                    </Link>
+            {/* Sidebar - Instagram Style (Desktop) */}
+            <aside className="fixed left-0 top-0 z-50 hidden h-screen w-[72px] flex-col border-r border-white/10 bg-black px-3 py-6 transition-all duration-300 xl:w-[244px] lg:flex">
+                {/* Logo */}
+                <Link href="/feed" className="mb-8 flex items-center px-3 py-2">
+                    <div className="text-white">
+                        <img src="/withoutbgLogoEdited.png" alt="logo" className="w-8 h-8" />
+                    </div>
+                    <span className="ml-3 hidden text-xl font-semibold tracking-tight text-white xl:block">
+                        PromptGo
+                    </span>
+                </Link>
 
-                    {/* Search Bar - Hidden on mobile */}
-                    <form
-                        className="hidden flex-1 max-w-md mx-8 md:block"
-                        onSubmit={(e) => {
-                            e.preventDefault();
-                            const formData = new FormData(e.currentTarget);
-                            const query = formData.get("q") as string;
-                            if (query?.trim()) {
-                                router.push(`/search?q=${encodeURIComponent(query.trim())}`);
-                            }
-                        }}
-                    >
-                        <input
-                            type="text"
-                            name="q"
-                            placeholder="Search prompts, creators, tags..."
-                            className="w-full rounded-full border border-white/10 bg-white/5 px-5 py-2 text-sm text-white placeholder-gray-500 transition-colors focus:border-[#A7F175]/50 focus:outline-none focus:ring-1 focus:ring-[#A7F175]/50"
-                        />
-                    </form>
-
-                    {/* Center Nav - Hidden on mobile */}
-                    <nav className="hidden items-center gap-6 md:flex">
-                        {navLinks.map((link) => (
+                {/* Navigation Links */}
+                <nav className="flex-1 space-y-1">
+                    {mainNavLinks.map((link) => {
+                        const isActive = pathname === link.href;
+                        return (
                             <Link
                                 key={link.href}
                                 href={link.href}
-                                className={`text-sm transition-colors ${pathname === link.href
-                                    ? "text-white"
-                                    : "text-gray-400 hover:text-white"
+                                className={`group relative flex items-center gap-4 rounded-lg px-3 py-3 transition-all duration-200 hover:bg-white/10 ${isActive ? "font-semibold" : ""
                                     }`}
                             >
-                                {link.label}
-                            </Link>
-                        ))}
-                    </nav>
-
-                    {/* Right Actions */}
-                    <div className="flex items-center gap-3">
-                        <Link
-                            href="/create"
-                            className="btn-primary hidden sm:inline-flex"
-                        >
-                            Create
-                        </Link>
-                        <Link
-                            href="/notifications"
-                            className="relative flex h-10 w-10 items-center justify-center rounded-full text-gray-400 transition-colors hover:bg-white/5 hover:text-white"
-                        >
-                            <span className="text-lg">🔔</span>
-                            <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#A7F175]" />
-                        </Link>
-
-                        {/* User Menu */}
-                        {isAuthenticated ? (
-                            <div className="group relative">
-                                <button className="flex items-center gap-2">
-                                    {avatarUrl ? (
-                                        <img
-                                            src={avatarUrl}
-                                            alt={displayName}
-                                            className="h-9 w-9 rounded-full object-cover"
-                                        />
-                                    ) : (
-                                        <div className="h-9 w-9 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5]" />
+                                <div className={`relative ${isActive ? "text-white" : "text-gray-300 group-hover:text-white"}`}>
+                                    <link.Icon active={isActive} />
+                                    {link.badge && (
+                                        <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                                            3
+                                        </span>
                                     )}
-                                </button>
-
-                                {/* Dropdown */}
-                                <div className="invisible absolute right-0 top-full mt-2 w-48 rounded-xl border border-white/10 bg-black/95 py-2 opacity-0 shadow-xl backdrop-blur-md transition-all group-hover:visible group-hover:opacity-100">
-                                    <div className="border-b border-white/5 px-4 py-2">
-                                        <p className="text-sm font-medium text-white truncate">{displayName}</p>
-                                        <p className="text-xs text-gray-500 truncate">{user?.email}</p>
-                                    </div>
-                                    <Link
-                                        href="/profile/me"
-                                        className="block px-4 py-2 text-sm text-gray-400 hover:bg-white/5 hover:text-white"
-                                    >
-                                        👤 Profile
-                                    </Link>
-                                    <Link
-                                        href="/settings"
-                                        className="block px-4 py-2 text-sm text-gray-400 hover:bg-white/5 hover:text-white"
-                                    >
-                                        ⚙️ Settings
-                                    </Link>
-                                    <button
-                                        onClick={handleLogout}
-                                        className="block w-full px-4 py-2 text-left text-sm text-gray-400 hover:bg-white/5 hover:text-white"
-                                    >
-                                        🚪 Log out
-                                    </button>
                                 </div>
+                                <span className={`hidden xl:block ${isActive ? "text-white" : "text-gray-300 group-hover:text-white"}`}>
+                                    {link.label}
+                                </span>
+                            </Link>
+                        );
+                    })}
+
+                    {/* Profile Link */}
+                    <Link
+                        href="/profile/me"
+                        className={`group flex items-center gap-4 rounded-lg px-3 py-3 transition-all duration-200 hover:bg-white/10 ${pathname.startsWith("/profile") ? "font-semibold" : ""
+                            }`}
+                    >
+                        <div className="relative">
+                            {avatarUrl ? (
+                                <img
+                                    src={avatarUrl}
+                                    alt={displayName}
+                                    className={`h-6 w-6 rounded-full object-cover ring-2 ${pathname.startsWith("/profile") ? "ring-white" : "ring-transparent group-hover:ring-white/50"
+                                        }`}
+                                />
+                            ) : (
+                                <div className={`h-6 w-6 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5] ring-2 ${pathname.startsWith("/profile") ? "ring-white" : "ring-transparent"
+                                    }`} />
+                            )}
+                        </div>
+                        <span className={`hidden xl:block ${pathname.startsWith("/profile") ? "text-white" : "text-gray-300 group-hover:text-white"}`}>
+                            Profile
+                        </span>
+                    </Link>
+                </nav>
+
+                {/* Bottom Section - More Menu */}
+                <div className="relative mt-auto space-y-1">
+                    <button
+                        onClick={() => setShowMoreMenu(!showMoreMenu)}
+                        className="group flex w-full items-center gap-4 rounded-lg px-3 py-3 text-gray-300 transition-all duration-200 hover:bg-white/10 hover:text-white"
+                    >
+                        <MoreIcon />
+                        <span className="hidden xl:block">More</span>
+                    </button>
+
+                    {/* More Menu Dropdown */}
+                    {showMoreMenu && (
+                        <>
+                            <div
+                                className="fixed inset-0 z-40"
+                                onClick={() => setShowMoreMenu(false)}
+                            />
+                            <div className="absolute bottom-full left-0 z-50 mb-2 w-64 rounded-xl border border-white/10 bg-[#262626] py-2 shadow-2xl">
+                                <Link
+                                    href="/settings"
+                                    onClick={() => setShowMoreMenu(false)}
+                                    className="flex items-center gap-4 px-4 py-3 text-gray-200 transition-colors hover:bg-white/10"
+                                >
+                                    <SettingsIcon />
+                                    <span>Settings</span>
+                                </Link>
+                                {isAuthenticated && (
+                                    <button
+                                        onClick={() => {
+                                            setShowMoreMenu(false);
+                                            handleLogout();
+                                        }}
+                                        className="flex w-full items-center gap-4 px-4 py-3 text-gray-200 transition-colors hover:bg-white/10"
+                                    >
+                                        <LogoutIcon />
+                                        <span>Log out</span>
+                                    </button>
+                                )}
+                                {!isAuthenticated && (
+                                    <Link
+                                        href="/login"
+                                        onClick={() => setShowMoreMenu(false)}
+                                        className="flex items-center gap-4 px-4 py-3 text-gray-200 transition-colors hover:bg-white/10"
+                                    >
+                                        <ProfileIcon />
+                                        <span>Log in</span>
+                                    </Link>
+                                )}
                             </div>
-                        ) : (
-                            <Link
-                                href="/login"
-                                className="btn-secondary text-sm"
-                            >
-                                Sign In
-                            </Link>
-                        )}
-                    </div>
+                        </>
+                    )}
                 </div>
-            </header>
+            </aside>
 
-            <div className="flex">
-                {/* Sidebar - Hidden on mobile */}
-                <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-64 shrink-0 border-r border-white/5 bg-black p-4 lg:block">
-                    <nav className="space-y-1">
-                        {sidebarLinks.map((link) => (
-                            <Link
-                                key={link.href}
-                                href={link.href}
-                                className={`flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all ${pathname === link.href
-                                    ? "bg-white/10 text-white"
-                                    : "text-gray-400 hover:bg-white/5 hover:text-white"
-                                    }`}
-                            >
-                                <span className="text-lg">{link.icon}</span>
-                                {link.label}
-                            </Link>
-                        ))}
-                    </nav>
+            {/* Main Content Area */}
+            <main className="min-h-screen pb-20 lg:ml-[72px] lg:pb-0 xl:ml-[244px]">
+                <div className="mx-auto max-w-[935px] px-4 py-6 lg:px-8">
+                    {children}
+                </div>
+            </main>
 
-                    {/* Divider */}
-                    <div className="my-6 border-t border-white/5" />
-
-                    {/* Quick Links */}
-                    <div className="space-y-1">
-                        <Link
-                            href="/settings"
-                            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-gray-500 transition-colors hover:bg-white/5 hover:text-gray-300"
-                        >
-                            <span>⚙️</span>
-                            Settings
-                        </Link>
-                        {isAuthenticated && (
-                            <button
-                                onClick={handleLogout}
-                                className="flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm text-gray-500 transition-colors hover:bg-white/5 hover:text-gray-300"
-                            >
-                                <span>🚪</span>
-                                Log out
-                            </button>
-                        )}
-                    </div>
-                </aside>
-
-                {/* Main Content */}
-                <main className="flex-1 px-4 py-6 lg:px-8">
-                    <div className="mx-auto max-w-4xl">
-                        {children}
-                    </div>
-                </main>
-            </div>
-
-            {/* Mobile Bottom Nav */}
-            <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/5 bg-black/95 backdrop-blur-md lg:hidden">
+            {/* Mobile Bottom Navigation */}
+            <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-black lg:hidden">
                 <div className="flex items-center justify-around py-2">
-                    {[
-                        { href: "/feed", icon: "🏠", label: "Home" },
-                        { href: "/explore", icon: "🔍", label: "Explore" },
-                        { href: "/create", icon: "➕", label: "Create" },
-                        { href: "/community", icon: "💬", label: "Chat" },
-                        { href: "/profile/me", icon: "👤", label: "Profile" },
-                    ].map((link) => (
-                        <Link
-                            key={link.href}
-                            href={link.href}
-                            className={`flex flex-col items-center gap-1 px-4 py-2 text-xs ${pathname === link.href
-                                ? "text-[#A7F175]"
-                                : "text-gray-500"
-                                }`}
-                        >
-                            <span className="text-xl">{link.icon}</span>
-                            <span>{link.label}</span>
-                        </Link>
-                    ))}
+                    <Link
+                        href="/feed"
+                        className={`flex flex-col items-center gap-1 p-2 ${pathname === "/feed" ? "text-white" : "text-gray-500"}`}
+                    >
+                        <HomeIcon active={pathname === "/feed"} />
+                    </Link>
+                    <Link
+                        href="/search"
+                        className={`flex flex-col items-center gap-1 p-2 ${pathname === "/search" ? "text-white" : "text-gray-500"}`}
+                    >
+                        <SearchIcon active={pathname === "/search"} />
+                    </Link>
+                    <Link
+                        href="/create"
+                        className={`flex flex-col items-center gap-1 p-2 ${pathname === "/create" ? "text-white" : "text-gray-500"}`}
+                    >
+                        <CreateIcon active={pathname === "/create"} />
+                    </Link>
+                    <Link
+                        href="/notifications"
+                        className={`relative flex flex-col items-center gap-1 p-2 ${pathname === "/notifications" ? "text-white" : "text-gray-500"}`}
+                    >
+                        <NotificationsIcon active={pathname === "/notifications"} />
+                        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                            3
+                        </span>
+                    </Link>
+                    <Link
+                        href="/profile/me"
+                        className={`flex flex-col items-center gap-1 p-2 ${pathname.startsWith("/profile") ? "text-white" : "text-gray-500"}`}
+                    >
+                        {avatarUrl ? (
+                            <img
+                                src={avatarUrl}
+                                alt={displayName}
+                                className={`h-6 w-6 rounded-full object-cover ring-2 ${pathname.startsWith("/profile") ? "ring-white" : "ring-transparent"
+                                    }`}
+                            />
+                        ) : (
+                            <div className={`h-6 w-6 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5] ring-2 ${pathname.startsWith("/profile") ? "ring-white" : "ring-transparent"
+                                }`} />
+                        )}
+                    </Link>
                 </div>
             </nav>
-
-            {/* Bottom padding for mobile nav */}
-            <div className="h-20 lg:hidden" />
         </div>
     );
 }

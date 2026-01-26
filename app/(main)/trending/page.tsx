@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, useEffect, useCallback } from "react";
-import { TrendingListSkeleton, Loader } from "@/components/ui/Loader";
+import { TrendingListSkeleton } from "@/components/ui/Loader";
+import { FireIcon, HeartIcon } from "@/components/ui/Icons";
 
 interface Post {
     id: string;
@@ -69,24 +70,24 @@ export default function TrendingPage() {
     }, [timeFilter]);
 
     return (
-        <div className="space-y-6">
-            {/* Header */}
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                    <h1 className="heading-display text-2xl text-white md:text-3xl">🔥 Trending</h1>
-                    <p className="mt-1 text-gray-500">Most popular prompts right now</p>
+        <div className="space-y-4">
+            {/* Compact Header */}
+            <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                    <FireIcon className="h-5 w-5 text-orange-400" />
+                    <h1 className="text-lg font-semibold text-white">Trending</h1>
                 </div>
-                <div className="flex rounded-full bg-white/5 p-1">
+                <div className="flex rounded-lg bg-white/5 p-0.5">
                     {(["today", "week", "month", "all"] as const).map((t) => (
                         <button
                             key={t}
                             onClick={() => setTimeFilter(t)}
-                            className={`rounded-full px-3 py-1.5 text-xs font-medium capitalize transition-colors sm:px-4 sm:text-sm ${timeFilter === t
+                            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium capitalize transition-all duration-200 ${timeFilter === t
                                 ? "bg-white/10 text-white"
                                 : "text-gray-500 hover:text-gray-300"
                                 }`}
                         >
-                            {t === "all" ? "All Time" : t}
+                            {t === "all" ? "All" : t}
                         </button>
                     ))}
                 </div>
@@ -96,68 +97,70 @@ export default function TrendingPage() {
             {loading ? (
                 <TrendingListSkeleton count={5} />
             ) : posts.length === 0 ? (
-                <div className="text-center py-16">
-                    <p className="text-gray-500">No trending posts yet. Be the first!</p>
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                    <div className="mb-3 rounded-full bg-white/5 p-3">
+                        <FireIcon className="h-6 w-6 text-gray-500" />
+                    </div>
+                    <p className="text-sm text-gray-500">No trending posts yet</p>
                 </div>
             ) : (
                 <>
-                    {/* Trending List */}
-                    <div className="space-y-4">
+                    {/* Compact Trending List */}
+                    <div className="space-y-2">
                         {posts.map((post, index) => (
-                            <article
+                            <Link
                                 key={post.id}
-                                className="group flex gap-4 rounded-xl border border-white/5 bg-white/[0.02] p-4 transition-all hover:border-white/10 hover:bg-white/[0.04]"
+                                href={`/post/${post.id}`}
+                                className="group flex cursor-pointer items-center gap-3 rounded-lg bg-white/[0.02] p-2 transition-all duration-200 hover:bg-white/[0.05]"
                             >
                                 {/* Rank */}
-                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/5 text-lg font-bold text-gray-500">
+                                <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-white/5 text-xs font-bold text-gray-500">
                                     {index + 1}
                                 </div>
 
                                 {/* Image */}
-                                <Link href={`/post/${post.id}`} className="shrink-0">
-                                    <div className="h-20 w-20 overflow-hidden rounded-xl sm:h-24 sm:w-24">
-                                        <img
-                                            src={post.thumbnail_url || post.image_url}
-                                            alt={post.title}
-                                            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
-                                            loading="lazy"
-                                        />
-                                    </div>
-                                </Link>
+                                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md">
+                                    <img
+                                        src={post.thumbnail_url || post.image_url}
+                                        alt={post.title}
+                                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-110"
+                                        loading="lazy"
+                                    />
+                                </div>
 
                                 {/* Content */}
-                                <div className="flex min-w-0 flex-1 flex-col justify-between">
-                                    <div>
-                                        <Link href={`/post/${post.id}`}>
-                                            <h2 className="line-clamp-2 font-medium text-white transition-colors group-hover:text-[#A7F175]">
-                                                {post.title}
-                                            </h2>
-                                        </Link>
-                                        <Link
-                                            href={`/profile/${post.user.username}`}
-                                            className="mt-1 text-sm text-gray-500 hover:text-gray-300"
-                                        >
-                                            @{post.user.username}
-                                        </Link>
-                                    </div>
-                                    <div className="flex items-center gap-4 text-sm text-gray-500">
-                                        <span>❤️ {post.likes_count.toLocaleString()}</span>
-                                        <span className="text-xs">{post.ai_tool}</span>
-                                    </div>
+                                <div className="min-w-0 flex-1">
+                                    <h2 className="line-clamp-1 text-sm font-medium text-white transition-colors group-hover:text-[#A7F175]">
+                                        {post.title}
+                                    </h2>
+                                    <p className="text-xs text-gray-500">@{post.user.username}</p>
                                 </div>
-                            </article>
+
+                                {/* Stats */}
+                                <div className="flex shrink-0 items-center gap-1 text-gray-500">
+                                    <HeartIcon filled className="h-3.5 w-3.5 text-red-400" />
+                                    <span className="text-xs">{post.likes_count.toLocaleString()}</span>
+                                </div>
+                            </Link>
                         ))}
                     </div>
 
-                    {/* Load More */}
+                    {/* Compact Load More */}
                     {hasMore && (
-                        <div className="flex justify-center pt-4">
+                        <div className="flex justify-center pt-2">
                             <button
                                 onClick={() => fetchPosts()}
                                 disabled={loadingMore}
-                                className="btn-secondary"
+                                className="cursor-pointer rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs font-medium text-gray-400 transition-colors hover:bg-white/10 hover:text-white disabled:opacity-50"
                             >
-                                {loadingMore ? "Loading..." : "Load more"}
+                                {loadingMore ? (
+                                    <span className="flex items-center gap-2">
+                                        <div className="h-3 w-3 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                                        Loading...
+                                    </span>
+                                ) : (
+                                    "Load more"
+                                )}
                             </button>
                         </div>
                     )}

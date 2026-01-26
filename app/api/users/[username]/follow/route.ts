@@ -25,7 +25,6 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             .from("users")
             .select("id, followers_count")
             .eq("username", username)
-            .eq("is_active", true)
             .single();
 
         if (!targetUser) {
