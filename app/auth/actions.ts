@@ -55,6 +55,8 @@ export async function signUp(
         return { error: "Username already taken" };
     }
 
+    const siteUrl = getSiteUrl();
+
     // Sign up the user
     const { data, error } = await supabase.auth.signUp({
         email,
@@ -63,6 +65,7 @@ export async function signUp(
             data: {
                 username,
             },
+            emailRedirectTo: `${siteUrl}/auth/confirm`,
         },
     });
 

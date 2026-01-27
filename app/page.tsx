@@ -33,7 +33,7 @@ export default function LandingPage() {
       <nav className="relative z-50 mx-auto flex max-w-7xl items-center justify-between px-6 py-5 lg:px-10">
         {/* Logo */}
         <Link href="/" className="flex items-center gap-2">
-          <span className="text-xl font-semibold tracking-tight">PromptGo</span>
+          <span className="text-xl font-semibold tracking-tight">PromptsAi</span>
         </Link>
 
         {/* Center Nav Links - Hidden on mobile */}
@@ -232,7 +232,7 @@ export default function LandingPage() {
           </h2>
 
           <p className="mx-auto mb-16 max-w-2xl text-gray-500">
-            PromptGo comes with powerful tools to discover, enhance, and share
+            PromptsAi comes with powerful tools to discover, enhance, and share
             AI prompts. Whether you're a creator or a learner, our platform
             flexes to your workflow.
           </p>
@@ -289,7 +289,7 @@ export default function LandingPage() {
             the best AI prompts.
           </p>
           <Link href="/signup" className="btn-primary px-12 py-4 text-base">
-            Get PromptGo Free
+            Get PromptsAi Free
           </Link>
         </div>
       </section>
@@ -298,7 +298,7 @@ export default function LandingPage() {
       <footer className="border-t border-white/5 px-6 py-12 lg:px-10">
         <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 md:flex-row">
           <div className="flex items-center gap-2">
-            <span className="text-lg font-semibold">PromptGo</span>
+            <span className="text-lg font-semibold">PromptsAi</span>
           </div>
           <div className="flex gap-6 text-sm text-gray-500">
             <Link href="/terms" className="hover:text-white">
@@ -312,7 +312,7 @@ export default function LandingPage() {
             </Link>
           </div>
           <p className="text-sm text-gray-600">
-            © {new Date().getFullYear()} PromptGo
+            © {new Date().getFullYear()} PromptsAi
           </p>
         </div>
       </footer>

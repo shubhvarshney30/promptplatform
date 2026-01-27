@@ -1,4 +1,4 @@
-# PromptGo Database Design & Architecture
+# PromptsAi Database Design & Architecture
 
 > Complete database schema, relationships, and implementation guide for Supabase/PostgreSQL.
 

@@ -4,6 +4,16 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState, useEffect } from "react";
 import { Loader, CommentSkeleton } from "@/components/ui/Loader";
+import { ImageCarousel } from "@/components/ui/ImageCarousel";
+
+interface PostImage {
+    id: string;
+    image_url: string;
+    thumbnail_url?: string;
+    image_width?: number;
+    image_height?: number;
+    display_order: number;
+}
 
 interface Post {
     id: string;
@@ -24,6 +34,8 @@ interface Post {
     is_liked: boolean;
     is_saved: boolean;
     is_owner: boolean;
+    images?: PostImage[];
+    images_count?: number;
     user: {
         id: string;
         username: string;
@@ -58,6 +70,8 @@ export default function PostDetailPage() {
     const [copied, setCopied] = useState(false);
     const [newComment, setNewComment] = useState("");
     const [submitting, setSubmitting] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
 
     // Fetch post
     useEffect(() => {
@@ -193,6 +207,28 @@ export default function PostDetailPage() {
         }
     };
 
+    const handleDelete = async () => {
+        if (!post || deleting) return;
+
+        try {
+            setDeleting(true);
+            const res = await fetch(`/api/posts/${postId}`, { method: "DELETE" });
+            const data = await res.json();
+
+            if (data.success) {
+                router.push("/feed");
+            } else {
+                alert(data.error?.message || "Failed to delete post");
+            }
+        } catch (error) {
+            console.error("Delete failed:", error);
+            alert("Failed to delete post");
+        } finally {
+            setDeleting(false);
+            setShowDeleteConfirm(false);
+        }
+    };
+
     if (loading) {
         return (
             <div className="space-y-8">
@@ -235,13 +271,17 @@ export default function PostDetailPage() {
 
             {/* Main Content */}
             <div className="grid gap-8 lg:grid-cols-2">
-                {/* Image */}
+                {/* Image Carousel */}
                 <div className="overflow-hidden rounded-2xl">
-                    <img
-                        src={post.image_url}
-                        alt={post.title}
-                        className="w-full object-cover"
-                    />
+                    {post.images && post.images.length > 1 ? (
+                        <ImageCarousel images={post.images} />
+                    ) : (
+                        <img
+                            src={post.image_url}
+                            alt={post.title}
+                            className="w-full object-cover"
+                        />
+                    )}
                 </div>
 
                 {/* Details */}
@@ -311,7 +351,46 @@ export default function PostDetailPage() {
                         >
                             🔖 {post.saves_count}
                         </button>
+
+                        {/* Delete button for post owner */}
+                        {post.is_owner && (
+                            <button
+                                onClick={() => setShowDeleteConfirm(true)}
+                                className="flex items-center gap-2 rounded-full bg-red-500/10 px-4 py-2 text-red-400 transition-colors hover:bg-red-500/20"
+                            >
+                                🗑️ Delete
+                            </button>
+                        )}
                     </div>
+
+                    {/* Delete Confirmation Modal */}
+                    {showDeleteConfirm && (
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+                            <div className="glass-card max-w-md p-6 text-center">
+                                <div className="text-4xl mb-4">⚠️</div>
+                                <h3 className="text-xl font-bold text-white mb-2">Delete Post?</h3>
+                                <p className="text-gray-400 mb-6">
+                                    Are you sure you want to delete this post? This action cannot be undone.
+                                </p>
+                                <div className="flex gap-3 justify-center">
+                                    <button
+                                        onClick={() => setShowDeleteConfirm(false)}
+                                        className="btn-secondary px-6"
+                                        disabled={deleting}
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        onClick={handleDelete}
+                                        disabled={deleting}
+                                        className="rounded-full bg-red-500 px-6 py-2.5 font-medium text-white transition-colors hover:bg-red-600 disabled:opacity-50"
+                                    >
+                                        {deleting ? "Deleting..." : "Delete"}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
 
                     {/* Prompt */}
                     <div className="glass-card p-5">

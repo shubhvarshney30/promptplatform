@@ -201,6 +201,8 @@ export async function POST(request: NextRequest) {
             title,
             description,
             image_url,
+            image_width,
+            image_height,
             thumbnail_url,
             prompt_text,
             negative_prompt,
@@ -209,6 +211,10 @@ export async function POST(request: NextRequest) {
             category,
             tags,
             is_nsfw,
+            additional_images,
+            // Telegram scraper source tracking
+            source_channel_id,
+            source_message_id,
         } = body;
 
         // Validate required fields
@@ -227,6 +233,8 @@ export async function POST(request: NextRequest) {
                 title,
                 description,
                 image_url,
+                image_width,
+                image_height,
                 thumbnail_url,
                 prompt_text,
                 negative_prompt,
@@ -235,6 +243,9 @@ export async function POST(request: NextRequest) {
                 category,
                 tags: tags || [],
                 is_nsfw: is_nsfw || false,
+                // Telegram scraper source tracking
+                source_channel_id: source_channel_id || null,
+                source_message_id: source_message_id || null,
             })
             .select(`
         *,
@@ -254,12 +265,40 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        // Insert additional images if provided
+        if (additional_images && Array.isArray(additional_images) && additional_images.length > 0) {
+            const imagesToInsert = additional_images.map((img: {
+                image_url: string;
+                image_width?: number;
+                image_height?: number;
+                thumbnail_url?: string;
+                display_order: number;
+            }) => ({
+                post_id: post.id,
+                image_url: img.image_url,
+                image_width: img.image_width,
+                image_height: img.image_height,
+                thumbnail_url: img.thumbnail_url,
+                display_order: img.display_order,
+            }));
+
+            const { error: imagesError } = await supabase
+                .from("post_images")
+                .insert(imagesToInsert);
+
+            if (imagesError) {
+                console.error("Failed to insert additional images:", imagesError);
+                // Don't fail the whole request, just log the error
+            }
+        }
+
         return NextResponse.json({
             success: true,
             data: {
                 ...post,
                 user: post.users,
                 users: undefined,
+                images_count: (additional_images?.length || 0) + 1,
             },
             message: "Post created successfully",
         }, { status: 201 });

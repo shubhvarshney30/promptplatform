@@ -17,7 +17,7 @@ export default function WelcomePage() {
 
             {/* Content */}
             <h1 className="heading-display text-3xl text-white md:text-4xl">
-                Welcome to PromptGo
+                Welcome to PromptsAi
             </h1>
             <p className="mt-4 text-gray-400">
                 Let&apos;s personalize your experience. We&apos;ll ask you a few quick

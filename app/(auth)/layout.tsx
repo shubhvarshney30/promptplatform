@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: AuthLayoutProps) {
 
             {/* Logo */}
             <Link href="/" className="absolute left-6 top-6 lg:left-10 lg:top-8">
-                <span className="text-xl font-semibold tracking-tight text-white">PromptGo</span>
+                <span className="text-xl font-semibold tracking-tight text-white">PromptsAi</span>
             </Link>
 
             {/* Content */}

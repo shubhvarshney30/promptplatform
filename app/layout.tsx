@@ -14,8 +14,8 @@ const playfair = Playfair_Display({
 
 export const metadata: Metadata = {
   title: {
-    default: "PromptGo",
-    template: "%s | PromptGo",
+    default: "PromptsAi",
+    template: "%s | PromptsAi",
   },
   description: "Discover and share amazing AI prompts with the creative community",
   keywords: ["AI prompts", "Midjourney", "DALL-E", "Stable Diffusion", "ChatGPT", "AI art"],

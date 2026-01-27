@@ -13,8 +13,13 @@ export default function MyProfilePage() {
                 const res = await fetch("/api/users/me");
                 const data = await res.json();
 
-                if (data.success && data.data?.username) {
-                    router.replace(`/profile/${data.data.username}`);
+                if (data.success && data.data) {
+                    // Only redirect to choose-username if username is actually missing
+                    if (!data.data.username || data.data.username.trim() === "") {
+                        router.replace("/choose-username");
+                    } else {
+                        router.replace(`/profile/${data.data.username}`);
+                    }
                 } else {
                     // Not logged in, redirect to login
                     router.replace("/login");

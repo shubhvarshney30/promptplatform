@@ -14,74 +14,55 @@ export async function GET(request: NextRequest) {
             );
         }
 
-        // Get user profile (without count columns - they don't exist)
+        console.log("[/api/users/me] Fetching profile for user:", user.id, user.email);
+
+        // Get user profile - only select columns that exist in the database
         const { data: profile, error } = await supabase
             .from("users")
             .select(`
-        id,
-        username,
-        email,
-        profile_picture_url,
-        bio,
-        website_url,
-        twitter_handle,
-        is_creator,
-        verified_badge,
-        show_liked_posts,
-        created_at
-      `)
+                id,
+                username,
+                email,
+                profile_picture_url,
+                bio,
+                website_url,
+                twitter_handle,
+                is_creator,
+                verified_badge,
+                is_active,
+                created_at
+            `)
             .eq("id", user.id)
             .single();
 
+        console.log("[/api/users/me] Profile result:", {
+            found: !!profile,
+            username: profile?.username,
+            error: error?.message
+        });
+
         if (error || !profile) {
-            // User exists in auth but not in users table - create the profile
-            const generatedUsername = user.user_metadata?.full_name?.toLowerCase().replace(/\s+/g, "_") ||
-                user.email?.split("@")[0] ||
-                `user_${user.id.slice(0, 8)}`;
-
-            const { data: newProfile, error: createError } = await supabase
-                .from("users")
-                .insert({
-                    id: user.id,
-                    email: user.email,
-                    username: generatedUsername,
-                    profile_picture_url: user.user_metadata?.avatar_url,
-                    auth_provider: user.app_metadata?.provider || "email",
-                    is_active: true,
-                })
-                .select()
-                .single();
-
-            if (createError) {
-                console.error("Failed to create user profile:", createError);
-                // Return fallback data if creation fails
-                return NextResponse.json({
-                    success: true,
-                    data: {
-                        id: user.id,
-                        email: user.email,
-                        username: generatedUsername,
-                        profile_picture_url: user.user_metadata?.avatar_url,
-                        needs_profile_setup: true,
-                        posts_count: 0,
-                        followers_count: 0,
-                        following_count: 0,
-                    },
-                });
-            }
-
-            // Return the newly created profile
+            // User exists in auth but not in users table
+            console.log("[/api/users/me] No profile found, returning needs_username: true");
             return NextResponse.json({
                 success: true,
                 data: {
-                    ...newProfile,
+                    id: user.id,
+                    email: user.email,
+                    username: null,
+                    profile_picture_url: user.user_metadata?.avatar_url,
+                    needs_username: true,
                     posts_count: 0,
                     followers_count: 0,
                     following_count: 0,
-                    unread_notifications: 0,
                 },
             });
         }
+
+        // Check if user has a valid username
+        // needs_username is true only if username is missing or empty
+        // We don't redirect existing users with "user_" prefix - they can update later if they want
+        const needsUsername = !profile.username || profile.username.trim() === "";
 
         // Get counts dynamically
         const [postsResult, followersResult, followingResult, notificationsResult] = await Promise.all([
@@ -110,6 +91,7 @@ export async function GET(request: NextRequest) {
             success: true,
             data: {
                 ...profile,
+                needs_username: needsUsername,
                 posts_count: postsResult.count || 0,
                 followers_count: followersResult.count || 0,
                 following_count: followingResult.count || 0,

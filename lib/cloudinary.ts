@@ -14,7 +14,7 @@ export default cloudinary;
 export const uploadPresets = {
     // Post images - high quality, auto format
     postImage: {
-        folder: "promptgo/posts",
+        folder: "PromptsAi/posts",
         transformation: [
             { width: 2000, height: 2000, crop: "limit" },
             { quality: "auto:best" },
@@ -23,7 +23,7 @@ export const uploadPresets = {
     },
     // Thumbnails for feed
     thumbnail: {
-        folder: "promptgo/thumbnails",
+        folder: "PromptsAi/thumbnails",
         transformation: [
             { width: 400, height: 400, crop: "fill", gravity: "auto" },
             { quality: "auto:good" },
@@ -32,7 +32,7 @@ export const uploadPresets = {
     },
     // Profile pictures
     avatar: {
-        folder: "promptgo/avatars",
+        folder: "PromptsAi/avatars",
         transformation: [
             { width: 200, height: 200, crop: "fill", gravity: "face" },
             { quality: "auto:good" },
@@ -41,7 +41,7 @@ export const uploadPresets = {
     },
     // Community chat images
     chatImage: {
-        folder: "promptgo/chat",
+        folder: "PromptsAi/chat",
         transformation: [
             { width: 1200, height: 1200, crop: "limit" },
             { quality: "auto:good" },

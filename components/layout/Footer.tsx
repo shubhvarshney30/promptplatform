@@ -8,7 +8,7 @@ export function Footer() {
                     {/* Brand */}
                     <div className="col-span-2 md:col-span-1">
                         <Link href="/" className="text-2xl font-bold text-indigo-600">
-                            PromptGo
+                            PromptsAi
                         </Link>
                         <p className="mt-4 text-sm text-gray-600 dark:text-gray-400">
                             Discover and share amazing AI prompts with the community.
@@ -54,7 +54,7 @@ export function Footer() {
                 {/* Bottom */}
                 <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-gray-200 pt-8 md:flex-row dark:border-gray-800">
                     <p className="text-sm text-gray-600 dark:text-gray-400">
-                        © {new Date().getFullYear()} PromptGo. All rights reserved.
+                        © {new Date().getFullYear()} PromptsAi. All rights reserved.
                     </p>
                     <div className="flex gap-6">
                         <a href="#" className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">

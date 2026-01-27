@@ -1,6 +1,6 @@
-# PromptGo Frontend Theme Guide
+# PromptsAi Frontend Theme Guide
 
-A comprehensive design system for maintaining visual consistency across the entire PromptGo platform.
+A comprehensive design system for maintaining visual consistency across the entire PromptsAi platform.
 
 ---
 
@@ -331,7 +331,7 @@ rgba(255, 255, 255, 0.08)  /* Glass card border */
 <nav className="relative z-50 mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
   {/* Logo - Left */}
   <Link href="/">
-    <span className="text-xl font-semibold tracking-tight">PromptGo</span>
+    <span className="text-xl font-semibold tracking-tight">PromptsAi</span>
   </Link>
 
   {/* Links - Center (hidden mobile) */}

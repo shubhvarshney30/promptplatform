@@ -4,6 +4,7 @@ import { ReactNode, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useNotificationCount } from "@/lib/hooks/useNotificationCount";
 import { signOut } from "@/app/auth/actions";
 
 interface MainLayoutProps {
@@ -38,7 +39,7 @@ const TrendingIcon = ({ active }: { active?: boolean }) => (
 
 const NotificationsIcon = ({ active }: { active?: boolean }) => (
     <svg xmlns="http://www.w3.org/2000/svg" fill={active ? "currentColor" : "none"} viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
     </svg>
 );
 
@@ -91,7 +92,8 @@ const LogoIcon = () => (
 export default function MainLayout({ children }: MainLayoutProps) {
     const pathname = usePathname();
     const router = useRouter();
-    const { user, isLoading, isAuthenticated } = useAuth();
+    const { user, profile, isLoading, isAuthenticated } = useAuth();
+    const unreadCount = useNotificationCount();
     const [showMoreMenu, setShowMoreMenu] = useState(false);
 
     const handleLogout = async () => {
@@ -100,10 +102,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
         router.refresh();
     };
 
-    // Get user display info
-    const displayName = user?.user_metadata?.full_name || user?.email?.split("@")[0] || "User";
-    const avatarUrl = user?.user_metadata?.avatar_url;
-    const username = user?.user_metadata?.username || user?.email?.split("@")[0];
+    // Get user display info from profile (database) instead of user_metadata
+    const displayName = profile?.username || user?.user_metadata?.full_name || "User";
+    const avatarUrl = profile?.profile_picture_url || user?.user_metadata?.avatar_url;
 
     // Main navigation links
     const mainNavLinks = [
@@ -126,7 +127,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         <img src="/withoutbgLogoEdited.png" alt="logo" className="w-8 h-8" />
                     </div>
                     <span className="ml-3 hidden text-xl font-semibold tracking-tight text-white xl:block">
-                        PromptGo
+                        PromptsAi
                     </span>
                 </Link>
 
@@ -143,9 +144,9 @@ export default function MainLayout({ children }: MainLayoutProps) {
                             >
                                 <div className={`relative ${isActive ? "text-white" : "text-gray-300 group-hover:text-white"}`}>
                                     <link.Icon active={isActive} />
-                                    {link.badge && (
+                                    {link.badge && unreadCount > 0 && (
                                         <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-                                            3
+                                            {unreadCount > 99 ? "99+" : unreadCount}
                                         </span>
                                     )}
                                 </div>
@@ -268,9 +269,11 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         className={`relative flex flex-col items-center gap-1 p-2 ${pathname === "/notifications" ? "text-white" : "text-gray-500"}`}
                     >
                         <NotificationsIcon active={pathname === "/notifications"} />
-                        <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-                            3
-                        </span>
+                        {unreadCount > 0 && (
+                            <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                                {unreadCount > 99 ? "99+" : unreadCount}
+                            </span>
+                        )}
                     </Link>
                     <Link
                         href="/profile/me"

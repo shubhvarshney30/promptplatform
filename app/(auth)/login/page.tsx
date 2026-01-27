@@ -15,6 +15,7 @@ export default function LoginPage() {
 
     const redirectTo = searchParams.get("redirect") || "/feed";
     const authError = searchParams.get("error");
+    const verified = searchParams.get("verified") === "true";
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -52,10 +53,18 @@ export default function LoginPage() {
                 <p className="mt-2 text-gray-500">Sign in to continue your creative journey</p>
             </div>
 
+            {/* Success Message */}
+            {verified && (
+                <div className="mb-4 rounded-xl bg-green-500/10 border border-green-500/20 p-4 text-sm text-green-400">
+                    ✅ Email verified successfully! You can now sign in.
+                </div>
+            )}
+
             {/* Error Display */}
             {(error || authError) && (
                 <div className="mb-4 rounded-xl bg-red-500/10 border border-red-500/20 p-4 text-sm text-red-400">
-                    {error || (authError === "auth_callback_error" ? "Authentication failed. Please try again." : authError)}
+                    {error || (authError === "auth_callback_error" ? "Authentication failed. Please try again." :
+                        authError === "verification_failed" ? "Email verification failed. Please try again." : authError)}
                 </div>
             )}
 

@@ -20,15 +20,15 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
             );
         }
 
-        // Check if post exists
-        const { data: post } = await supabase
+        // Check if post exists and get current data
+        const { data: post, error: postError } = await supabase
             .from("posts")
             .select("id, user_id, likes_count")
             .eq("id", postId)
             .eq("is_deleted", false)
             .single();
 
-        if (!post) {
+        if (postError || !post) {
             return NextResponse.json(
                 { success: false, error: { code: "NOT_FOUND", message: "Post not found" } },
                 { status: 404 }
@@ -45,27 +45,68 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
 
         if (existingLike) {
             // Unlike - remove the like
-            await supabase
+            const { error: deleteError } = await supabase
                 .from("post_likes")
                 .delete()
                 .eq("id", existingLike.id);
+
+            if (deleteError) {
+                console.error("Unlike error:", deleteError);
+                return NextResponse.json(
+                    { success: false, error: { code: "UNLIKE_ERROR", message: "Failed to unlike post" } },
+                    { status: 500 }
+                );
+            }
+
+            // Fetch the updated likes_count after trigger execution
+            const { data: updatedPost } = await supabase
+                .from("posts")
+                .select("likes_count")
+                .eq("id", postId)
+                .single();
 
             return NextResponse.json({
                 success: true,
                 data: {
                     is_liked: false,
-                    likes_count: Math.max(0, post.likes_count - 1),
+                    likes_count: updatedPost?.likes_count ?? Math.max(0, post.likes_count - 1),
                 },
                 message: "Post unliked",
             });
         } else {
             // Like - add new like
-            await supabase
+            const { error: insertError } = await supabase
                 .from("post_likes")
                 .insert({
                     post_id: postId,
                     user_id: user.id,
                 });
+
+            if (insertError) {
+                // Handle unique constraint violation (already liked)
+                if (insertError.code === '23505') {
+                    return NextResponse.json({
+                        success: true,
+                        data: {
+                            is_liked: true,
+                            likes_count: post.likes_count,
+                        },
+                        message: "Post already liked",
+                    });
+                }
+                console.error("Like error:", insertError);
+                return NextResponse.json(
+                    { success: false, error: { code: "LIKE_ERROR", message: "Failed to like post" } },
+                    { status: 500 }
+                );
+            }
+
+            // Fetch the updated likes_count after trigger execution
+            const { data: updatedPost } = await supabase
+                .from("posts")
+                .select("likes_count")
+                .eq("id", postId)
+                .single();
 
             // Notification is created automatically via database trigger
 
@@ -73,7 +114,7 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
                 success: true,
                 data: {
                     is_liked: true,
-                    likes_count: post.likes_count + 1,
+                    likes_count: updatedPost?.likes_count ?? post.likes_count + 1,
                 },
                 message: "Post liked",
             });
@@ -113,6 +154,7 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             data: { is_liked: !!like },
         });
     } catch (error) {
+        console.error("Like check error:", error);
         return NextResponse.json(
             { success: false, error: { code: "SERVER_ERROR", message: "Internal server error" } },
             { status: 500 }

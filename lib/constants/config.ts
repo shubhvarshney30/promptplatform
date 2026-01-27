@@ -3,7 +3,7 @@
  */
 export const CONFIG = {
     // App info
-    APP_NAME: "PromptGo",
+    APP_NAME: "PromptsAi",
     APP_DESCRIPTION: "Discover and share amazing AI prompts",
     APP_URL: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
 

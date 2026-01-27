@@ -104,6 +104,26 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
             }
         }
 
+        // Fetch additional images for the post
+        const { data: additionalImages } = await supabase
+            .from("post_images")
+            .select("id, image_url, thumbnail_url, image_width, image_height, display_order")
+            .eq("post_id", id)
+            .order("display_order", { ascending: true });
+
+        // Combine cover image with additional images
+        const allImages = [
+            {
+                id: post.id,
+                image_url: post.image_url,
+                thumbnail_url: post.thumbnail_url,
+                image_width: post.image_width,
+                image_height: post.image_height,
+                display_order: 0,
+            },
+            ...(additionalImages || []),
+        ];
+
         return NextResponse.json({
             success: true,
             data: {
@@ -116,6 +136,8 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
                 is_liked,
                 is_saved,
                 is_owner: user?.id === post.user_id,
+                images: allImages,
+                images_count: allImages.length,
             },
         });
     } catch (error) {

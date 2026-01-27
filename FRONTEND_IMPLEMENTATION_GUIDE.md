@@ -54,7 +54,7 @@ Backend Services:
 ## 📁 Project Structure
 
 ```
-promptgo/
+PromptsAi/
 ├── app/                                    # Next.js 14 App Router
 │   ├── (auth)/                            # Auth route group
 │   │   ├── login/
@@ -1033,7 +1033,7 @@ REDIS_URL=
 
 # Site Config
 NEXT_PUBLIC_SITE_URL=http://localhost:3000
-NEXT_PUBLIC_APP_NAME=PromptGo
+NEXT_PUBLIC_APP_NAME=PromptsAi
 
 # Analytics
 NEXT_PUBLIC_POSTHOG_KEY=

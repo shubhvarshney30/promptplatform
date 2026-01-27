@@ -18,7 +18,7 @@ export default function OnboardingLayout({ children }: OnboardingLayoutProps) {
             {/* Logo */}
             <div className="relative z-10 mb-12 text-center">
                 <Link href="/">
-                    <h1 className="heading-display text-3xl text-white md:text-4xl">PromptGo</h1>
+                    <h1 className="heading-display text-3xl text-white md:text-4xl">PromptsAi</h1>
                 </Link>
                 <p className="mt-2 text-sm text-gray-500">Your creative journey starts here</p>
             </div>

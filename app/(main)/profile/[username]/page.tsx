@@ -58,7 +58,12 @@ export default function ProfilePage() {
 
                 if (data.success) {
                     setProfile(data.data);
-                    setPosts(data.data.recent_posts || []);
+                    const recentPosts = data.data.recent_posts || [];
+                    setPosts(recentPosts);
+                    // Set cursor from the last post to avoid duplicates on "Load more"
+                    if (recentPosts.length > 0) {
+                        setCursor(recentPosts[recentPosts.length - 1].created_at);
+                    }
                 } else {
                     // Show error instead of redirecting
                     setError(data.error?.message || "User not found");
@@ -77,7 +82,7 @@ export default function ProfilePage() {
         }
     }, [username]);
 
-    // Fetch more posts
+    // Fetch more posts (user's own posts)
     const fetchPosts = useCallback(async (reset = false) => {
         try {
             setLoadingPosts(true);
@@ -94,7 +99,12 @@ export default function ProfilePage() {
                 if (reset) {
                     setPosts(data.data);
                 } else {
-                    setPosts((prev) => [...prev, ...data.data]);
+                    // Deduplicate posts by ID to prevent duplicate key errors
+                    setPosts((prev) => {
+                        const existingIds = new Set(prev.map(p => p.id));
+                        const newPosts = data.data.filter((p: Post) => !existingIds.has(p.id));
+                        return [...prev, ...newPosts];
+                    });
                 }
                 setCursor(data.meta.cursor);
                 setHasMore(data.meta.hasMore);
@@ -105,6 +115,101 @@ export default function ProfilePage() {
             setLoadingPosts(false);
         }
     }, [username, cursor]);
+
+    // Fetch liked posts
+    const fetchLikedPosts = useCallback(async (reset = false) => {
+        try {
+            setLoadingPosts(true);
+
+            const params = new URLSearchParams({ limit: "20" });
+            if (cursor && !reset) {
+                params.set("cursor", cursor);
+            }
+
+            const res = await fetch(`/api/users/${username}/liked?${params}`);
+            const data = await res.json();
+
+            if (data.success) {
+                if (reset) {
+                    setPosts(data.data);
+                } else {
+                    setPosts((prev) => {
+                        const existingIds = new Set(prev.map(p => p.id));
+                        const newPosts = data.data.filter((p: Post) => !existingIds.has(p.id));
+                        return [...prev, ...newPosts];
+                    });
+                }
+                setCursor(data.meta.cursor);
+                setHasMore(data.meta.hasMore);
+            }
+        } catch (error) {
+            console.error("Failed to fetch liked posts:", error);
+        } finally {
+            setLoadingPosts(false);
+        }
+    }, [username, cursor]);
+
+    // Fetch saved posts
+    const fetchSavedPosts = useCallback(async (reset = false) => {
+        try {
+            setLoadingPosts(true);
+
+            const params = new URLSearchParams({ limit: "20" });
+            if (cursor && !reset) {
+                params.set("cursor", cursor);
+            }
+
+            const res = await fetch(`/api/users/${username}/saved?${params}`);
+            const data = await res.json();
+
+            if (data.success) {
+                if (reset) {
+                    setPosts(data.data);
+                } else {
+                    setPosts((prev) => {
+                        const existingIds = new Set(prev.map(p => p.id));
+                        const newPosts = data.data.filter((p: Post) => !existingIds.has(p.id));
+                        return [...prev, ...newPosts];
+                    });
+                }
+                setCursor(data.meta.cursor);
+                setHasMore(data.meta.hasMore);
+            }
+        } catch (error) {
+            console.error("Failed to fetch saved posts:", error);
+        } finally {
+            setLoadingPosts(false);
+        }
+    }, [username, cursor]);
+
+    // Handle tab change
+    const handleTabChange = useCallback((tab: "posts" | "liked" | "saved") => {
+        setActiveTab(tab);
+        setCursor(null);
+        setHasMore(true);
+        setPosts([]);
+
+        // Fetch posts for the new tab
+        if (tab === "posts") {
+            // Reset and refetch user's posts
+            setTimeout(() => fetchPosts(true), 0);
+        } else if (tab === "liked") {
+            setTimeout(() => fetchLikedPosts(true), 0);
+        } else if (tab === "saved") {
+            setTimeout(() => fetchSavedPosts(true), 0);
+        }
+    }, [fetchPosts, fetchLikedPosts, fetchSavedPosts]);
+
+    // Load more based on active tab
+    const loadMore = useCallback(() => {
+        if (activeTab === "posts") {
+            fetchPosts();
+        } else if (activeTab === "liked") {
+            fetchLikedPosts();
+        } else if (activeTab === "saved") {
+            fetchSavedPosts();
+        }
+    }, [activeTab, fetchPosts, fetchLikedPosts, fetchSavedPosts]);
 
     // Handle follow/unfollow
     const handleFollow = async () => {
@@ -243,7 +348,7 @@ export default function ProfilePage() {
                     return (
                         <button
                             key={tab}
-                            onClick={() => setActiveTab(tab)}
+                            onClick={() => handleTabChange(tab)}
                             className={`flex-1 rounded-full py-2 text-sm font-medium capitalize transition-colors ${activeTab === tab
                                 ? "bg-white/10 text-white"
                                 : "text-gray-500 hover:text-gray-300"
@@ -256,10 +361,18 @@ export default function ProfilePage() {
             </div>
 
             {/* Posts Grid */}
-            {posts.length === 0 ? (
+            {loadingPosts && posts.length === 0 ? (
                 <div className="text-center py-16">
-                    <p className="text-gray-500">No posts yet</p>
-                    {profile.is_own_profile && (
+                    <p className="text-gray-500">Loading...</p>
+                </div>
+            ) : posts.length === 0 ? (
+                <div className="text-center py-16">
+                    <p className="text-gray-500">
+                        {activeTab === "posts" && "No posts yet"}
+                        {activeTab === "liked" && "No liked posts yet"}
+                        {activeTab === "saved" && "No saved posts yet"}
+                    </p>
+                    {profile.is_own_profile && activeTab === "posts" && (
                         <Link href="/create" className="btn-primary mt-4 inline-block">
                             Create Your First Post
                         </Link>
@@ -288,10 +401,10 @@ export default function ProfilePage() {
                     </div>
 
                     {/* Load More */}
-                    {hasMore && (
+                    {hasMore && posts.length >= 20 && (
                         <div className="flex justify-center pt-4">
                             <button
-                                onClick={() => fetchPosts()}
+                                onClick={loadMore}
                                 disabled={loadingPosts}
                                 className="btn-secondary"
                             >

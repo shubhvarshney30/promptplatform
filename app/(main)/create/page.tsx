@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ImageUpload } from "@/components/ui/ImageUpload";
+import { MultiImageUpload, UploadedImage } from "@/components/ui/MultiImageUpload";
 
 // SVG Icons
 const SparklesIcon = () => (
@@ -21,7 +21,7 @@ const XIcon = () => (
 const aiTools = [
     { id: "midjourney", label: "Midjourney" },
     { id: "dalle", label: "DALL-E" },
-    { id: "stable-diffusion", label: "Stable Diffusion" },
+    { id: "Nano-banana", label: "Nano Banana" },
     { id: "leonardo", label: "Leonardo AI" },
     { id: "chatgpt", label: "ChatGPT" },
     { id: "claude", label: "Claude" },
@@ -38,13 +38,6 @@ const categories = [
     { id: "code-generation", label: "Code" },
 ];
 
-interface UploadedImage {
-    public_id: string;
-    secure_url: string;
-    width: number;
-    height: number;
-}
-
 export default function CreatePage() {
     const router = useRouter();
     const [formData, setFormData] = useState({
@@ -57,13 +50,13 @@ export default function CreatePage() {
         category: "",
         tags: "",
     });
-    const [uploadedImage, setUploadedImage] = useState<UploadedImage | null>(null);
+    const [images, setImages] = useState<UploadedImage[]>([]);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [showAdvanced, setShowAdvanced] = useState(false);
 
-    const handleImageUpload = (image: UploadedImage) => {
-        setUploadedImage(image);
+    const handleImagesChange = (newImages: UploadedImage[]) => {
+        setImages(newImages);
         setError(null);
     };
 
@@ -74,8 +67,8 @@ export default function CreatePage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        if (!uploadedImage) {
-            setError("Please upload an image");
+        if (images.length === 0) {
+            setError("Please upload at least one image");
             return;
         }
 
@@ -93,19 +86,31 @@ export default function CreatePage() {
                 .map((t) => t.trim().toLowerCase())
                 .filter((t) => t.length > 0);
 
+            // First image is the cover image
+            const coverImage = images[0];
+
             const res = await fetch("/api/posts", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     title: formData.title,
                     description: formData.description,
-                    image_url: uploadedImage.secure_url,
+                    image_url: coverImage.secure_url,
+                    image_width: coverImage.width,
+                    image_height: coverImage.height,
                     prompt_text: formData.prompt,
                     negative_prompt: formData.negativePrompt || null,
                     ai_tool: formData.aiTool,
                     model_version: formData.modelVersion || null,
                     category: formData.category || null,
                     tags,
+                    // Additional images (excluding cover)
+                    additional_images: images.slice(1).map((img, idx) => ({
+                        image_url: img.secure_url,
+                        image_width: img.width,
+                        image_height: img.height,
+                        display_order: idx + 1,
+                    })),
                 }),
             });
 
@@ -156,12 +161,12 @@ export default function CreatePage() {
                 <div className="grid gap-4 lg:grid-cols-[1fr,320px]">
                     {/* Left: Image Upload */}
                     <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3">
-                        <label className={labelClass}>Image *</label>
-                        <ImageUpload
-                            preset="postImage"
-                            onUpload={handleImageUpload}
+                        <label className={labelClass}>Images * <span className="text-gray-600">(first image is cover)</span></label>
+                        <MultiImageUpload
+                            images={images}
+                            onImagesChange={handleImagesChange}
                             onError={handleImageError}
-                            aspectRatio="aspect-[6/3]"
+                            maxImages={10}
                         />
                     </div>
 
@@ -306,7 +311,7 @@ export default function CreatePage() {
                     </Link>
                     <button
                         type="submit"
-                        disabled={submitting || !uploadedImage}
+                        disabled={submitting || images.length === 0}
                         className="cursor-pointer rounded-lg bg-[#A7F175] px-5 py-2 text-xs font-semibold text-black transition-all duration-200 hover:bg-[#95d966] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {submitting ? (

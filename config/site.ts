@@ -2,16 +2,16 @@
  * Site configuration
  */
 export const siteConfig = {
-    name: "PromptGo",
+    name: "PromptsAi",
     description: "Discover and share amazing AI prompts with the community",
     url: process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
     ogImage: "/og-image.png",
     links: {
-        twitter: "https://twitter.com/promptgo",
-        github: "https://github.com/promptgo",
-        discord: "https://discord.gg/promptgo",
+        twitter: "https://twitter.com/PromptsAi",
+        github: "https://github.com/PromptsAi",
+        discord: "https://discord.gg/PromptsAi",
     },
-    creator: "PromptGo Team",
+    creator: "PromptsAi Team",
     keywords: [
         "AI prompts",
         "Midjourney",
@@ -41,6 +41,6 @@ export const defaultSEO = {
     },
     twitter: {
         card: "summary_large_image",
-        site: "@promptgo",
+        site: "@PromptsAi",
     },
 } as const;
