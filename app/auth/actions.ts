@@ -119,6 +119,23 @@ export async function resetPassword(email: string): Promise<AuthResult> {
 }
 
 /**
+ * Update password (for reset password flow)
+ */
+export async function updatePassword(newPassword: string): Promise<AuthResult> {
+    const supabase = await createServerSupabaseClient();
+
+    const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+    });
+
+    if (error) {
+        return { error: error.message };
+    }
+
+    return { success: true };
+}
+
+/**
  * Initiate Google OAuth sign in
  */
 export async function signInWithGoogle(): Promise<{ url?: string; error?: string }> {
