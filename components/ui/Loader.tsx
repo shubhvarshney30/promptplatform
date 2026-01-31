@@ -35,27 +35,21 @@ export function Loader({ size = "md", text, fullScreen = false, className = "" }
 }
 
 // Skeleton loading components for different content types
-export function PostCardSkeleton() {
+export function PostCardSkeleton({ height = "h-48" }: { height?: string }) {
     return (
-        <div className="animate-pulse overflow-hidden rounded-2xl border border-white/5 bg-white/[0.02]">
-            <div className="aspect-[4/5] bg-white/5" />
-            <div className="p-4 space-y-3">
-                <div className="flex items-center gap-2">
-                    <div className="h-7 w-7 rounded-full bg-white/10" />
-                    <div className="h-3 w-20 rounded bg-white/10" />
-                </div>
-                <div className="h-4 w-full rounded bg-white/10" />
-                <div className="h-3 w-24 rounded bg-white/10" />
-            </div>
+        <div className={`animate-pulse overflow-hidden rounded-lg bg-white/[0.03] mb-3 break-inside-avoid ${height}`}>
+            <div className="h-full w-full bg-white/5" />
         </div>
     );
 }
 
-export function PostGridSkeleton({ count = 6 }: { count?: number }) {
+export function PostGridSkeleton({ count = 12 }: { count?: number }) {
+    // Variable heights for masonry effect
+    const heights = ["h-40", "h-56", "h-48", "h-64", "h-52", "h-44", "h-60", "h-48", "h-56", "h-40", "h-52", "h-64"];
     return (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="columns-2 sm:columns-3 lg:columns-4 xl:columns-5 gap-3">
             {[...Array(count)].map((_, i) => (
-                <PostCardSkeleton key={i} />
+                <PostCardSkeleton key={i} height={heights[i % heights.length]} />
             ))}
         </div>
     );

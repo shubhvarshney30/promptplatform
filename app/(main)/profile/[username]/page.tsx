@@ -1,9 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useParams } from "next/navigation";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { ProfileSkeleton, PostGridSkeleton } from "@/components/ui/Loader";
+
+// SVG Icons
+const HeartIcon = ({ className = "" }: { className?: string }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={`h-5 w-5 ${className}`}>
+        <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
+    </svg>
+);
+
+const CommentIcon = ({ className = "" }: { className?: string }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" className={`h-5 w-5 ${className}`}>
+        <path fillRule="evenodd" d="M4.804 21.644A6.707 6.707 0 006 21.75a6.721 6.721 0 003.583-1.029c.774.182 1.584.279 2.417.279 5.322 0 9.75-3.97 9.75-9 0-5.03-4.428-9-9.75-9s-9.75 3.97-9.75 9c0 2.409 1.025 4.587 2.674 6.192.232.226.277.428.254.543a3.73 3.73 0 01-.814 1.686.75.75 0 00.44 1.223zM8.25 10.875a1.125 1.125 0 100 2.25 1.125 1.125 0 000-2.25zM10.875 12a1.125 1.125 0 112.25 0 1.125 1.125 0 01-2.25 0zm4.875-1.125a1.125 1.125 0 100 2.25 1.125 1.125 0 000-2.25z" clipRule="evenodd" />
+    </svg>
+);
+
+const GridIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-5 w-5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 016 3.75h2.25A2.25 2.25 0 0110.5 6v2.25a2.25 2.25 0 01-2.25 2.25H6a2.25 2.25 0 01-2.25-2.25V6zM3.75 15.75A2.25 2.25 0 016 13.5h2.25a2.25 2.25 0 012.25 2.25V18a2.25 2.25 0 01-2.25 2.25H6A2.25 2.25 0 013.75 18v-2.25zM13.5 6a2.25 2.25 0 012.25-2.25H18A2.25 2.25 0 0120.25 6v2.25A2.25 2.25 0 0118 10.5h-2.25a2.25 2.25 0 01-2.25-2.25V6zM13.5 15.75a2.25 2.25 0 012.25-2.25H18a2.25 2.25 0 012.25 2.25V18A2.25 2.25 0 0118 20.25h-2.25A2.25 2.25 0 0113.5 18v-2.25z" />
+    </svg>
+);
+
+const BookmarkIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-5 w-5">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
+    </svg>
+);
 
 interface UserProfile {
     id: string;
@@ -27,12 +52,16 @@ interface Post {
     image_url: string;
     thumbnail_url?: string;
     likes_count: number;
+    comments_count?: number;
     is_liked?: boolean;
 }
 
+// Instagram-style batch size
+const INITIAL_BATCH_SIZE = 18; // 6 rows × 3 columns
+const LOAD_MORE_BATCH_SIZE = 12; // 4 rows × 3 columns
+
 export default function ProfilePage() {
     const params = useParams();
-    const router = useRouter();
     const username = params.username as string;
 
     const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -45,7 +74,18 @@ export default function ProfilePage() {
     const [followLoading, setFollowLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Fetch profile
+    // Intersection observer for infinite scroll
+    const loadMoreRef = useRef<HTMLDivElement>(null);
+    const isLoadingRef = useRef(false);
+    const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+    const cursorRef = useRef<string | null>(null);
+
+    // Keep cursor ref in sync
+    useEffect(() => {
+        cursorRef.current = cursor;
+    }, [cursor]);
+
+    // Fetch profile with initial posts
     useEffect(() => {
         async function fetchProfile() {
             try {
@@ -54,20 +94,19 @@ export default function ProfilePage() {
                 const res = await fetch(`/api/users/${username}`);
                 const data = await res.json();
 
-                console.log("Profile API response:", data); // Debug log
-
                 if (data.success) {
                     setProfile(data.data);
                     const recentPosts = data.data.recent_posts || [];
                     setPosts(recentPosts);
-                    // Set cursor from the last post to avoid duplicates on "Load more"
+                    // Set cursor from the last post
                     if (recentPosts.length > 0) {
-                        setCursor(recentPosts[recentPosts.length - 1].created_at);
+                        const lastPost = recentPosts[recentPosts.length - 1];
+                        setCursor(lastPost.created_at);
+                        cursorRef.current = lastPost.created_at;
                     }
+                    setHasMore(recentPosts.length >= INITIAL_BATCH_SIZE);
                 } else {
-                    // Show error instead of redirecting
                     setError(data.error?.message || "User not found");
-                    console.error("Profile fetch failed:", data.error);
                 }
             } catch (error) {
                 console.error("Failed to fetch profile:", error);
@@ -82,134 +121,118 @@ export default function ProfilePage() {
         }
     }, [username]);
 
-    // Fetch more posts (user's own posts)
-    const fetchPosts = useCallback(async (reset = false) => {
+    // Generic fetch function with debouncing - uses ref for cursor to avoid stale closure
+    const fetchMorePosts = useCallback(async (endpoint: string, reset = false) => {
+        // Prevent concurrent requests
+        if (isLoadingRef.current) return;
+
         try {
+            isLoadingRef.current = true;
             setLoadingPosts(true);
 
-            const params = new URLSearchParams({ limit: "20" });
-            if (cursor && !reset) {
-                params.set("cursor", cursor);
+            const params = new URLSearchParams({
+                limit: reset ? String(INITIAL_BATCH_SIZE) : String(LOAD_MORE_BATCH_SIZE)
+            });
+
+            // Use ref for cursor to get latest value
+            const currentCursor = cursorRef.current;
+            if (currentCursor && !reset) {
+                params.set("cursor", currentCursor);
             }
 
-            const res = await fetch(`/api/users/${username}/posts?${params}`);
+            const res = await fetch(`${endpoint}?${params}`);
             const data = await res.json();
 
             if (data.success) {
                 if (reset) {
                     setPosts(data.data);
                 } else {
-                    // Deduplicate posts by ID to prevent duplicate key errors
+                    // Deduplicate posts
                     setPosts((prev) => {
                         const existingIds = new Set(prev.map(p => p.id));
                         const newPosts = data.data.filter((p: Post) => !existingIds.has(p.id));
                         return [...prev, ...newPosts];
                     });
                 }
+
+                // Update both state and ref
                 setCursor(data.meta.cursor);
+                cursorRef.current = data.meta.cursor;
                 setHasMore(data.meta.hasMore);
             }
         } catch (error) {
             console.error("Failed to fetch posts:", error);
         } finally {
             setLoadingPosts(false);
+            isLoadingRef.current = false;
         }
-    }, [username, cursor]);
+    }, []); // No dependencies - uses refs for mutable values
 
-    // Fetch liked posts
-    const fetchLikedPosts = useCallback(async (reset = false) => {
-        try {
-            setLoadingPosts(true);
+    // Get endpoint based on active tab
+    const getEndpoint = useCallback(() => {
+        switch (activeTab) {
+            case "liked": return `/api/users/${username}/liked`;
+            case "saved": return `/api/users/${username}/saved`;
+            default: return `/api/users/${username}/posts`;
+        }
+    }, [activeTab, username]);
 
-            const params = new URLSearchParams({ limit: "20" });
-            if (cursor && !reset) {
-                params.set("cursor", cursor);
-            }
+    // Debounced load more function (200-500ms delay as per Instagram)
+    const loadMore = useCallback(() => {
+        if (!hasMore || isLoadingRef.current) return;
 
-            const res = await fetch(`/api/users/${username}/liked?${params}`);
-            const data = await res.json();
+        // Clear existing timer
+        if (debounceTimerRef.current) {
+            clearTimeout(debounceTimerRef.current);
+        }
 
-            if (data.success) {
-                if (reset) {
-                    setPosts(data.data);
-                } else {
-                    setPosts((prev) => {
-                        const existingIds = new Set(prev.map(p => p.id));
-                        const newPosts = data.data.filter((p: Post) => !existingIds.has(p.id));
-                        return [...prev, ...newPosts];
-                    });
+        // Debounce: wait 300ms after scroll stops
+        debounceTimerRef.current = setTimeout(() => {
+            fetchMorePosts(getEndpoint());
+        }, 300);
+    }, [hasMore, fetchMorePosts, getEndpoint]);
+
+    // Intersection Observer for infinite scroll
+    useEffect(() => {
+        const target = loadMoreRef.current;
+        if (!target || loading) return;
+
+        const observer = new IntersectionObserver(
+            (entries) => {
+                const [entry] = entries;
+                if (entry.isIntersecting && hasMore && !isLoadingRef.current) {
+                    loadMore();
                 }
-                setCursor(data.meta.cursor);
-                setHasMore(data.meta.hasMore);
+            },
+            {
+                // Trigger when within 500px of the bottom (2-3 rows)
+                rootMargin: "500px",
+                threshold: 0,
             }
-        } catch (error) {
-            console.error("Failed to fetch liked posts:", error);
-        } finally {
-            setLoadingPosts(false);
-        }
-    }, [username, cursor]);
+        );
 
-    // Fetch saved posts
-    const fetchSavedPosts = useCallback(async (reset = false) => {
-        try {
-            setLoadingPosts(true);
+        observer.observe(target);
+        return () => observer.disconnect();
+    }, [loading, hasMore, loadMore]);
 
-            const params = new URLSearchParams({ limit: "20" });
-            if (cursor && !reset) {
-                params.set("cursor", cursor);
-            }
-
-            const res = await fetch(`/api/users/${username}/saved?${params}`);
-            const data = await res.json();
-
-            if (data.success) {
-                if (reset) {
-                    setPosts(data.data);
-                } else {
-                    setPosts((prev) => {
-                        const existingIds = new Set(prev.map(p => p.id));
-                        const newPosts = data.data.filter((p: Post) => !existingIds.has(p.id));
-                        return [...prev, ...newPosts];
-                    });
-                }
-                setCursor(data.meta.cursor);
-                setHasMore(data.meta.hasMore);
-            }
-        } catch (error) {
-            console.error("Failed to fetch saved posts:", error);
-        } finally {
-            setLoadingPosts(false);
-        }
-    }, [username, cursor]);
-
-    // Handle tab change
+    // Handle tab change - reset and fetch new data
     const handleTabChange = useCallback((tab: "posts" | "liked" | "saved") => {
+        if (tab === activeTab) return;
+
         setActiveTab(tab);
         setCursor(null);
         setHasMore(true);
         setPosts([]);
 
         // Fetch posts for the new tab
-        if (tab === "posts") {
-            // Reset and refetch user's posts
-            setTimeout(() => fetchPosts(true), 0);
-        } else if (tab === "liked") {
-            setTimeout(() => fetchLikedPosts(true), 0);
-        } else if (tab === "saved") {
-            setTimeout(() => fetchSavedPosts(true), 0);
-        }
-    }, [fetchPosts, fetchLikedPosts, fetchSavedPosts]);
+        const endpoint = tab === "liked"
+            ? `/api/users/${username}/liked`
+            : tab === "saved"
+                ? `/api/users/${username}/saved`
+                : `/api/users/${username}/posts`;
 
-    // Load more based on active tab
-    const loadMore = useCallback(() => {
-        if (activeTab === "posts") {
-            fetchPosts();
-        } else if (activeTab === "liked") {
-            fetchLikedPosts();
-        } else if (activeTab === "saved") {
-            fetchSavedPosts();
-        }
-    }, [activeTab, fetchPosts, fetchLikedPosts, fetchSavedPosts]);
+        setTimeout(() => fetchMorePosts(endpoint, true), 0);
+    }, [activeTab, username, fetchMorePosts]);
 
     // Handle follow/unfollow
     const handleFollow = async () => {
@@ -234,21 +257,30 @@ export default function ProfilePage() {
         }
     };
 
+    // Cleanup debounce timer
+    useEffect(() => {
+        return () => {
+            if (debounceTimerRef.current) {
+                clearTimeout(debounceTimerRef.current);
+            }
+        };
+    }, []);
+
     if (loading) {
         return (
-            <div className="space-y-8">
+            <div className="space-y-6">
                 <ProfileSkeleton />
-                <PostGridSkeleton count={6} />
+                <PostGridSkeleton count={12} />
             </div>
         );
     }
 
     if (!profile) {
         return (
-            <div className="text-center py-16">
-                <div className="text-5xl mb-4">😕</div>
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+                <div className="mb-4 text-5xl">😕</div>
                 <p className="text-gray-500">{error || "User not found"}</p>
-                <Link href="/feed" className="btn-secondary mt-4 inline-block">
+                <Link href="/feed" className="mt-4 rounded-lg bg-white/10 px-4 py-2 text-sm text-white hover:bg-white/20">
                     Back to Feed
                 </Link>
             </div>
@@ -256,160 +288,176 @@ export default function ProfilePage() {
     }
 
     return (
-        <div className="space-y-8">
-            {/* Profile Header */}
-            <div className="glass-card p-6">
-                <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-start">
-                    {/* Avatar */}
+        <div className="space-y-6">
+            {/* Profile Header - Compact Instagram Style */}
+            <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-start sm:gap-8">
+                {/* Avatar */}
+                <div className="relative shrink-0">
                     {profile.profile_picture_url ? (
                         <img
                             src={profile.profile_picture_url}
                             alt={profile.username}
-                            className="h-24 w-24 shrink-0 rounded-full object-cover"
+                            className="h-20 w-20 rounded-full object-cover ring-2 ring-white/10 sm:h-32 sm:w-32"
                         />
                     ) : (
-                        <div className="h-24 w-24 shrink-0 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5]" />
+                        <div className="h-20 w-20 rounded-full bg-gradient-to-br from-[#A7F175] to-[#0DC7C5] ring-2 ring-white/10 sm:h-32 sm:w-32" />
                     )}
+                </div>
 
-                    {/* Info */}
-                    <div className="flex-1 text-center sm:text-left">
-                        <h1 className="text-2xl font-bold text-white">@{profile.username}</h1>
-                        {profile.bio && <p className="mt-2 text-gray-400">{profile.bio}</p>}
-
-                        {/* Links */}
-                        {(profile.website_url || profile.twitter_handle) && (
-                            <div className="mt-2 flex flex-wrap gap-4 justify-center sm:justify-start">
-                                {profile.website_url && (
-                                    <a
-                                        href={profile.website_url}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-sm text-[#A7F175] hover:underline"
-                                    >
-                                        🌐 Website
-                                    </a>
-                                )}
-                                {profile.twitter_handle && (
-                                    <a
-                                        href={`https://twitter.com/${profile.twitter_handle}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-sm text-[#A7F175] hover:underline"
-                                    >
-                                        𝕏 @{profile.twitter_handle}
-                                    </a>
-                                )}
-                            </div>
+                {/* Info */}
+                <div className="flex-1 text-center sm:text-left">
+                    {/* Username & Actions Row */}
+                    <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
+                        <h1 className="text-xl font-medium text-white">{profile.username}</h1>
+                        {profile.is_own_profile ? (
+                            <Link
+                                href="/settings"
+                                className="rounded-lg bg-white/10 px-4 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+                            >
+                                Edit profile
+                            </Link>
+                        ) : (
+                            <button
+                                onClick={handleFollow}
+                                disabled={followLoading}
+                                className={`rounded-lg px-4 py-1.5 text-sm font-medium transition-all ${profile.is_following
+                                    ? "bg-white/10 text-white hover:bg-white/20"
+                                    : "bg-[#A7F175] text-black hover:bg-[#95d966]"
+                                    }`}
+                            >
+                                {followLoading ? "..." : profile.is_following ? "Following" : "Follow"}
+                            </button>
                         )}
+                    </div>
 
-                        {/* Stats */}
-                        <div className="mt-4 flex justify-center gap-6 sm:justify-start">
-                            <div className="text-center">
-                                <p className="text-lg font-bold text-white">{profile.posts_count}</p>
-                                <p className="text-sm text-gray-500">Posts</p>
-                            </div>
-                            <div className="text-center">
-                                <p className="text-lg font-bold text-white">
-                                    {profile.followers_count.toLocaleString()}
-                                </p>
-                                <p className="text-sm text-gray-500">Followers</p>
-                            </div>
-                            <div className="text-center">
-                                <p className="text-lg font-bold text-white">{profile.following_count}</p>
-                                <p className="text-sm text-gray-500">Following</p>
-                            </div>
+                    {/* Stats Row */}
+                    <div className="mt-4 flex justify-center gap-8 sm:justify-start">
+                        <div className="text-center sm:text-left">
+                            <span className="font-semibold text-white">{profile.posts_count}</span>
+                            <span className="ml-1 text-gray-400">posts</span>
+                        </div>
+                        <div className="text-center sm:text-left">
+                            <span className="font-semibold text-white">{profile.followers_count.toLocaleString()}</span>
+                            <span className="ml-1 text-gray-400">followers</span>
+                        </div>
+                        <div className="text-center sm:text-left">
+                            <span className="font-semibold text-white">{profile.following_count}</span>
+                            <span className="ml-1 text-gray-400">following</span>
                         </div>
                     </div>
 
-                    {/* Actions */}
-                    {profile.is_own_profile ? (
-                        <Link href="/settings" className="btn-secondary px-6">
-                            Edit Profile
-                        </Link>
-                    ) : (
-                        <button
-                            onClick={handleFollow}
-                            disabled={followLoading}
-                            className={`${profile.is_following ? "btn-secondary" : "btn-primary"} px-6`}
-                        >
-                            {followLoading ? "..." : profile.is_following ? "Following" : "Follow"}
-                        </button>
+                    {/* Bio */}
+                    {profile.bio && (
+                        <p className="mt-3 text-sm text-gray-300">{profile.bio}</p>
+                    )}
+
+                    {/* Links */}
+                    {(profile.website_url || profile.twitter_handle) && (
+                        <div className="mt-2 flex flex-wrap gap-3 justify-center sm:justify-start">
+                            {profile.website_url && (
+                                <a
+                                    href={profile.website_url}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-sm text-[#A7F175] hover:underline"
+                                >
+                                    {new URL(profile.website_url).hostname}
+                                </a>
+                            )}
+                        </div>
                     )}
                 </div>
             </div>
 
-            {/* Tabs */}
-            <div className="flex gap-1 rounded-full bg-white/5 p-1">
-                {(["posts", "liked", "saved"] as const).map((tab) => {
-                    // Only show liked/saved for own profile
-                    if ((tab === "liked" || tab === "saved") && !profile.is_own_profile) {
-                        return null;
-                    }
+            {/* Tabs - Instagram Style */}
+            <div className="flex border-t border-white/10">
+                {(["posts", "saved"] as const).map((tab) => {
+                    // Only show saved for own profile
+                    if (tab === "saved" && !profile.is_own_profile) return null;
+
                     return (
                         <button
                             key={tab}
                             onClick={() => handleTabChange(tab)}
-                            className={`flex-1 rounded-full py-2 text-sm font-medium capitalize transition-colors ${activeTab === tab
-                                ? "bg-white/10 text-white"
-                                : "text-gray-500 hover:text-gray-300"
+                            className={`flex flex-1 items-center justify-center gap-2 border-t py-3 text-xs font-medium uppercase tracking-wider transition-all ${activeTab === tab
+                                ? "border-white text-white -mt-px"
+                                : "border-transparent text-gray-500 hover:text-gray-300"
                                 }`}
                         >
-                            {tab}
+                            {tab === "posts" ? <GridIcon /> : <BookmarkIcon />}
+                            <span className="hidden sm:inline">{tab}</span>
                         </button>
                     );
                 })}
             </div>
 
-            {/* Posts Grid */}
+            {/* Posts Grid - Instagram 3-column layout */}
             {loadingPosts && posts.length === 0 ? (
-                <div className="text-center py-16">
-                    <p className="text-gray-500">Loading...</p>
-                </div>
+                <PostGridSkeleton count={12} />
             ) : posts.length === 0 ? (
-                <div className="text-center py-16">
-                    <p className="text-gray-500">
-                        {activeTab === "posts" && "No posts yet"}
-                        {activeTab === "liked" && "No liked posts yet"}
-                        {activeTab === "saved" && "No saved posts yet"}
+                <div className="flex flex-col items-center justify-center py-16 text-center">
+                    <div className="mb-4 rounded-full border border-white/10 p-6">
+                        {activeTab === "posts" ? <GridIcon /> : <BookmarkIcon />}
+                    </div>
+                    <p className="text-xl font-light text-white">
+                        {activeTab === "posts" ? "No Posts Yet" : "No Saved Posts"}
                     </p>
                     {profile.is_own_profile && activeTab === "posts" && (
-                        <Link href="/create" className="btn-primary mt-4 inline-block">
-                            Create Your First Post
+                        <Link
+                            href="/create"
+                            className="mt-4 rounded-lg bg-[#A7F175] px-5 py-2 text-sm font-medium text-black hover:bg-[#95d966]"
+                        >
+                            Share your first post
                         </Link>
                     )}
                 </div>
             ) : (
                 <>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {/* 3-Column Grid with 3px gap (Instagram style) */}
+                    <div className="grid grid-cols-3 gap-1">
                         {posts.map((post) => (
                             <Link
                                 key={post.id}
                                 href={`/post/${post.id}`}
-                                className="group relative aspect-[3/4] overflow-hidden rounded-xl"
+                                className="group relative aspect-square cursor-pointer overflow-hidden bg-white/5"
                             >
                                 <img
                                     src={post.thumbnail_url || post.image_url}
                                     alt={post.title}
-                                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                    className="h-full w-full object-cover transition-opacity duration-200 group-hover:opacity-90"
                                     loading="lazy"
                                 />
-                                <div className="absolute inset-0 flex items-center justify-center bg-black/50 opacity-0 transition-opacity group-hover:opacity-100">
-                                    <span className="text-white">❤️ {post.likes_count}</span>
+                                {/* Hover overlay with stats */}
+                                <div className="absolute inset-0 flex items-center justify-center gap-6 bg-black/40 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
+                                    <div className="flex items-center gap-1.5 text-white">
+                                        <HeartIcon />
+                                        <span className="font-semibold">{post.likes_count}</span>
+                                    </div>
+                                    {post.comments_count !== undefined && (
+                                        <div className="flex items-center gap-1.5 text-white">
+                                            <CommentIcon />
+                                            <span className="font-semibold">{post.comments_count}</span>
+                                        </div>
+                                    )}
                                 </div>
                             </Link>
                         ))}
                     </div>
 
-                    {/* Load More */}
-                    {hasMore && posts.length >= 20 && (
-                        <div className="flex justify-center pt-4">
-                            <button
-                                onClick={loadMore}
-                                disabled={loadingPosts}
-                                className="btn-secondary"
-                            >
-                                {loadingPosts ? "Loading..." : "Load more"}
-                            </button>
+                    {/* Intersection Observer Target - Hidden element */}
+                    <div ref={loadMoreRef} className="h-1" />
+
+                    {/* Loading indicator for infinite scroll */}
+                    {loadingPosts && posts.length > 0 && (
+                        <div className="flex justify-center py-4">
+                            <div className="h-6 w-6 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                        </div>
+                    )}
+
+                    {/* End of posts indicator */}
+                    {!hasMore && posts.length > 0 && (
+                        <div className="py-6 text-center text-sm text-gray-600">
+                            You&apos;ve seen all posts
                         </div>
                     )}
                 </>

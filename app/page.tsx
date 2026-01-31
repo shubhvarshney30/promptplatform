@@ -151,11 +151,17 @@ export default function LandingPage() {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-black text-white">
-      {/* Ambient Background */}
-      <div className="fixed inset-0 -z-10">
-        <div className="absolute left-1/4 top-0 h-[600px] w-[600px] rounded-full bg-[#A7F175]/5 blur-[150px]" />
-        <div className="absolute right-1/4 top-1/3 h-[500px] w-[500px] rounded-full bg-[#0DC7C5]/5 blur-[150px]" />
-        <div className="absolute bottom-0 left-1/2 h-[400px] w-[800px] -translate-x-1/2 rounded-full bg-purple-500/5 blur-[150px]" />
+      {/* Aurora Background */}
+      <div className="aurora-container">
+        {/* Animated gradient layers */}
+        <div className="aurora-layer aurora-1" />
+        <div className="aurora-layer aurora-2" />
+        <div className="aurora-layer aurora-3" />
+
+        {/* Pulsing glow orbs */}
+        <div className="aurora-glow aurora-glow-1" />
+        <div className="aurora-glow aurora-glow-2" />
+        <div className="aurora-glow aurora-glow-3" />
       </div>
 
       {/* Navigation */}

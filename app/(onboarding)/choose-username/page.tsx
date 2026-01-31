@@ -5,25 +5,25 @@ import { useState, useEffect, useTransition } from "react";
 
 // SVG Icons
 const UserIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-8 w-8">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-6 w-6">
         <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" />
     </svg>
 );
 
-const CheckCircleIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-5 w-5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+const CheckIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 12.75l6 6 9-13.5" />
     </svg>
 );
 
-const XCircleIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-5 w-5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+const XIcon = () => (
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
     </svg>
 );
 
 const ArrowRightIcon = () => (
-    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-5 w-5">
+    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor" className="h-4 w-4">
         <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
     </svg>
 );
@@ -36,16 +36,14 @@ export default function ChooseUsernamePage() {
     const [available, setAvailable] = useState<boolean | null>(null);
     const [isPending, startTransition] = useTransition();
 
-    // Check username availability with debounce
     useEffect(() => {
         if (!username || username.length < 3) {
             setAvailable(null);
             return;
         }
 
-        // Validate format
         if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-            setError("Only letters, numbers, and underscores allowed");
+            setError("Only letters, numbers, underscores");
             setAvailable(null);
             return;
         }
@@ -57,15 +55,12 @@ export default function ChooseUsernamePage() {
             try {
                 const res = await fetch(`/api/users/check-username?username=${encodeURIComponent(username)}`);
                 const data = await res.json();
-
                 if (data.success) {
                     setAvailable(data.data.available);
-                    if (!data.data.available) {
-                        setError("Username is already taken");
-                    }
+                    if (!data.data.available) setError("Already taken");
                 }
             } catch {
-                setError("Failed to check availability");
+                setError("Check failed");
             } finally {
                 setChecking(false);
             }
@@ -76,21 +71,7 @@ export default function ChooseUsernamePage() {
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
-
-        if (!username || username.length < 3 || username.length > 20) {
-            setError("Username must be 3-20 characters");
-            return;
-        }
-
-        if (!/^[a-zA-Z0-9_]+$/.test(username)) {
-            setError("Only letters, numbers, and underscores allowed");
-            return;
-        }
-
-        if (available === false) {
-            setError("Username is already taken");
-            return;
-        }
+        if (!username || username.length < 3 || username.length > 20 || available === false) return;
 
         startTransition(async () => {
             try {
@@ -100,123 +81,97 @@ export default function ChooseUsernamePage() {
                     body: JSON.stringify({ username }),
                 });
                 const data = await res.json();
-
                 if (data.success) {
                     router.push("/feed");
                     router.refresh();
                 } else {
-                    setError(data.error?.message || "Failed to set username");
+                    setError(data.error?.message || "Failed");
                 }
             } catch {
-                setError("Something went wrong. Please try again.");
+                setError("Something went wrong");
             }
         });
     };
 
     return (
-        <div className="animate-fade-in-up">
-            {/* Card */}
-            <div className="rounded-3xl border border-white/10 bg-white/[0.02] p-10 md:p-12">
-                {/* Icon */}
-                <div className="mb-8 flex justify-center">
-                    <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-500 to-purple-600 text-white">
-                        <UserIcon />
+        <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-6">
+            {/* Icon */}
+            <div className="mb-4 flex justify-center">
+                <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 to-purple-600 text-white">
+                    <UserIcon />
+                </div>
+            </div>
+
+            {/* Header */}
+            <div className="mb-6 text-center">
+                <h1 className="text-2xl font-bold text-white">Choose username</h1>
+                <p className="mt-1 text-sm text-gray-500">How others will find you</p>
+            </div>
+
+            {/* Error */}
+            {error && (
+                <div className="mb-4 flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-sm text-red-400">
+                    <XIcon /> {error}
+                </div>
+            )}
+
+            {/* Form */}
+            <form onSubmit={handleSubmit} className="space-y-4">
+                <div>
+                    <div className="relative">
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-500">@</span>
+                        <input
+                            type="text"
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
+                            placeholder="yourname"
+                            className={`w-full rounded-xl border bg-white/5 py-3 pl-9 pr-10 text-white placeholder-gray-600 focus:outline-none focus:ring-2 ${available === true
+                                    ? "border-green-500/50 focus:ring-green-500/30"
+                                    : available === false
+                                        ? "border-red-500/50 focus:ring-red-500/30"
+                                        : "border-white/10 focus:ring-[#A7F175]/30"
+                                }`}
+                            minLength={3}
+                            maxLength={20}
+                            required
+                            disabled={isPending}
+                            autoFocus
+                        />
+                        <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                            {checking ? (
+                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+                            ) : available === true ? (
+                                <span className="text-green-400"><CheckIcon /></span>
+                            ) : available === false ? (
+                                <span className="text-red-400"><XIcon /></span>
+                            ) : null}
+                        </div>
                     </div>
+                    <p className="mt-1 text-xs text-gray-600">3-20 chars, letters, numbers, underscores</p>
                 </div>
 
-                {/* Header */}
-                <div className="mb-8 text-center">
-                    <h1 className="text-3xl font-bold text-white md:text-4xl">
-                        Choose your username
-                    </h1>
-                    <p className="mt-3 text-gray-400">
-                        This is how others will find and recognize you
-                    </p>
-                </div>
-
-                {/* Error Display */}
-                {error && (
-                    <div className="mb-6 flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4">
-                        <XCircleIcon />
-                        <span className="text-sm text-red-400">{error}</span>
+                {/* Preview */}
+                {username.length >= 3 && available && (
+                    <div className="rounded-lg border border-white/5 bg-white/[0.02] p-3">
+                        <p className="text-xs text-gray-500">Your profile:</p>
+                        <p className="font-mono text-sm text-[#A7F175]">promptsai.com/@{username}</p>
                     </div>
                 )}
 
-                {/* Form */}
-                <form onSubmit={handleSubmit} className="space-y-6">
-                    <div>
-                        <label className="mb-2 block text-sm font-medium text-gray-400">
-                            Username
-                        </label>
-                        <div className="relative">
-                            <span className="absolute left-5 top-1/2 -translate-y-1/2 text-lg text-gray-500">@</span>
-                            <input
-                                type="text"
-                                value={username}
-                                onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
-                                placeholder="yourname"
-                                className={`w-full rounded-xl border bg-white/5 py-4 pl-10 pr-14 text-lg text-white placeholder-gray-600 transition-all focus:outline-none focus:ring-2 ${available === true
-                                    ? "border-green-500/50 focus:border-green-500 focus:ring-green-500/30"
-                                    : available === false
-                                        ? "border-red-500/50 focus:border-red-500 focus:ring-red-500/30"
-                                        : "border-white/10 focus:border-[#A7F175]/50 focus:ring-[#A7F175]/30"
-                                    }`}
-                                minLength={3}
-                                maxLength={20}
-                                required
-                                disabled={isPending}
-                                autoFocus
-                            />
-                            {/* Status indicator */}
-                            <div className="absolute right-5 top-1/2 -translate-y-1/2">
-                                {checking ? (
-                                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white/20 border-t-white" />
-                                ) : available === true ? (
-                                    <span className="text-green-400"><CheckCircleIcon /></span>
-                                ) : available === false ? (
-                                    <span className="text-red-400"><XCircleIcon /></span>
-                                ) : null}
-                            </div>
-                        </div>
-                        <p className="mt-2 text-sm text-gray-600">
-                            3-20 characters, letters, numbers, underscores only
-                        </p>
-                    </div>
-
-                    {/* Preview */}
-                    {username.length >= 3 && available && (
-                        <div className="rounded-xl border border-white/5 bg-white/[0.02] p-5">
-                            <p className="mb-2 text-sm text-gray-500">Your profile will be at:</p>
-                            <p className="font-mono text-[#A7F175]">
-                                promptsai.com/@{username}
-                            </p>
-                        </div>
+                <button
+                    type="submit"
+                    disabled={isPending || !available || username.length < 3}
+                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-sm font-medium text-black transition-all hover:bg-[#A7F175] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                    {isPending ? (
+                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                    ) : (
+                        <>Continue <ArrowRightIcon /></>
                     )}
+                </button>
+            </form>
 
-                    <button
-                        type="submit"
-                        disabled={isPending || !available || username.length < 3}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-4 text-base font-medium text-black transition-all hover:bg-[#A7F175] disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        {isPending ? (
-                            <>
-                                <div className="h-5 w-5 animate-spin rounded-full border-2 border-black/20 border-t-black" />
-                                Setting up...
-                            </>
-                        ) : (
-                            <>
-                                Continue
-                                <ArrowRightIcon />
-                            </>
-                        )}
-                    </button>
-                </form>
-
-                {/* Note */}
-                <p className="mt-6 text-center text-sm text-gray-600">
-                    You can change your username later in settings
-                </p>
-            </div>
+            <p className="mt-4 text-center text-xs text-gray-600">You can change this later</p>
         </div>
     );
 }

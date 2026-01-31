@@ -164,12 +164,12 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
         // Get recent posts - with debug logging
         const { data: recentPosts, error: postsError } = await supabase
             .from("posts")
-            .select("id, title, image_url, thumbnail_url, likes_count, created_at")
+            .select("id, title, image_url, thumbnail_url, likes_count, comments_count, created_at")
             .eq("user_id", profile.id)
             .eq("is_published", true)
             .eq("is_deleted", false)
             .order("created_at", { ascending: false })
-            .limit(6);
+            .limit(18); // Initial batch for Instagram-style loading
 
         console.log("Recent posts query:", {
             userId: profile.id,

@@ -12,7 +12,7 @@
   --color-cta-text: #0E1318;
   --color-muted: #888888;
   --color-muted-dark: #666666;
-  
+
   /* Fonts */
   --font-heading: 'Playfair Display', serif;
   --font-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -139,6 +139,7 @@ body {
   0% {
     transform: translateX(0);
   }
+
   100% {
     transform: translateX(-50%);
   }
@@ -148,6 +149,7 @@ body {
   0% {
     transform: translateX(-50%);
   }
+
   100% {
     transform: translateX(0);
   }
@@ -171,6 +173,7 @@ body {
   0% {
     transform: translateX(0);
   }
+
   100% {
     transform: translateX(-50%);
   }
@@ -186,6 +189,7 @@ body {
     opacity: 0;
     transform: translateY(30px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -196,11 +200,25 @@ body {
   animation: fadeInUp 0.8s ease-out forwards;
 }
 
-.animation-delay-100 { animation-delay: 0.1s; }
-.animation-delay-200 { animation-delay: 0.2s; }
-.animation-delay-300 { animation-delay: 0.3s; }
-.animation-delay-400 { animation-delay: 0.4s; }
-.animation-delay-500 { animation-delay: 0.5s; }
+.animation-delay-100 {
+  animation-delay: 0.1s;
+}
+
+.animation-delay-200 {
+  animation-delay: 0.2s;
+}
+
+.animation-delay-300 {
+  animation-delay: 0.3s;
+}
+
+.animation-delay-400 {
+  animation-delay: 0.4s;
+}
+
+.animation-delay-500 {
+  animation-delay: 0.5s;
+}
 
 /* Glow effect for images */
 .image-glow {
@@ -234,7 +252,7 @@ body {
 .gradient-border {
   position: relative;
   background: linear-gradient(var(--color-background), var(--color-background)) padding-box,
-              linear-gradient(135deg, var(--color-accent-teal), var(--color-accent-lime)) border-box;
+    linear-gradient(135deg, var(--color-accent-teal), var(--color-accent-lime)) border-box;
   border: 1px solid transparent;
   border-radius: 1rem;
 }
@@ -264,4 +282,136 @@ body {
 
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2);
+}
+
+/* Aurora Lights Background Animation */
+@keyframes aurora {
+
+  0%,
+  100% {
+    transform: translateY(0) translateX(0) rotate(0deg) scale(1);
+    opacity: 0.5;
+  }
+
+  25% {
+    transform: translateY(-30px) translateX(20px) rotate(3deg) scale(1.08);
+    opacity: 0.7;
+  }
+
+  50% {
+    transform: translateY(-50px) translateX(-10px) rotate(-3deg) scale(1.12);
+    opacity: 0.6;
+  }
+
+  75% {
+    transform: translateY(-25px) translateX(15px) rotate(2deg) scale(1.05);
+    opacity: 0.8;
+  }
+}
+
+@keyframes aurora-shift {
+
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes aurora-pulse {
+
+  0%,
+  100% {
+    opacity: 0.4;
+    filter: blur(100px);
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.7;
+    filter: blur(120px);
+    transform: scale(1.1);
+  }
+}
+
+.aurora-container {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.aurora-layer {
+  position: absolute;
+  width: 200%;
+  height: 200%;
+  top: -50%;
+  left: -50%;
+}
+
+.aurora-1 {
+  background: radial-gradient(ellipse 80% 50% at 20% 40%, rgba(167, 241, 117, 0.25), transparent 50%),
+    radial-gradient(ellipse 60% 40% at 80% 60%, rgba(13, 199, 197, 0.2), transparent 50%);
+  animation: aurora 15s ease-in-out infinite;
+}
+
+.aurora-2 {
+  background: radial-gradient(ellipse 70% 60% at 60% 30%, rgba(13, 199, 197, 0.18), transparent 50%),
+    radial-gradient(ellipse 50% 50% at 30% 70%, rgba(139, 92, 246, 0.15), transparent 50%);
+  animation: aurora 20s ease-in-out infinite reverse;
+  animation-delay: -5s;
+}
+
+.aurora-3 {
+  background: radial-gradient(ellipse 60% 40% at 40% 50%, rgba(167, 241, 117, 0.15), transparent 50%),
+    radial-gradient(ellipse 80% 30% at 70% 20%, rgba(13, 199, 197, 0.18), transparent 50%);
+  animation: aurora 25s ease-in-out infinite;
+  animation-delay: -10s;
+}
+
+.aurora-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(100px);
+  animation: aurora-pulse 8s ease-in-out infinite;
+}
+
+.aurora-glow-1 {
+  width: 700px;
+  height: 500px;
+  top: -15%;
+  left: 5%;
+  background: linear-gradient(135deg, rgba(167, 241, 117, 0.35), rgba(13, 199, 197, 0.25));
+  animation-delay: 0s;
+}
+
+.aurora-glow-2 {
+  width: 600px;
+  height: 450px;
+  top: 15%;
+  right: 0%;
+  background: linear-gradient(225deg, rgba(13, 199, 197, 0.3), rgba(139, 92, 246, 0.2));
+  animation-delay: -3s;
+}
+
+.aurora-glow-3 {
+  width: 550px;
+  height: 400px;
+  bottom: 5%;
+  left: 25%;
+  background: linear-gradient(45deg, rgba(139, 92, 246, 0.22), rgba(167, 241, 117, 0.18));
+  animation-delay: -6s;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+
+  .aurora-layer,
+  .aurora-glow {
+    animation: none;
+  }
 }

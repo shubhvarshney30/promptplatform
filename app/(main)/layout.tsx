@@ -260,7 +260,7 @@ export default function MainLayout({ children }: MainLayoutProps) {
 
             {/* Main Content Area - Fixed left margin since sidebar is always collapsed */}
             <main className="min-h-screen pb-20 lg:ml-[72px] lg:pb-0">
-                <div className="mx-auto max-w-[935px] px-4 py-6 lg:px-8">
+                <div className="mx-auto max-w-[1080px] px-4 py-6 lg:px-8">
                     {children}
                 </div>
             </main>
