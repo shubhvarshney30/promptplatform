@@ -11,7 +11,7 @@ const protectedRoutes = [
     "/notifications",
     "/settings",
     "/profile",
-    "/community",
+    ,
 ];
 
 // Routes that should redirect to feed if already authenticated
