@@ -265,6 +265,20 @@ export default function MainLayout({ children }: MainLayoutProps) {
                 </div>
             </main>
 
+            {/* Mobile Floating Notification Button - Top Right */}
+            <Link
+                href="/notifications"
+                className={`fixed right-4 top-4 z-50 flex h-10 w-10 items-center justify-center rounded-full border border-white/10 bg-black/90 backdrop-blur-sm transition-all lg:hidden ${pathname === "/notifications" ? "text-white" : "text-gray-400"
+                    }`}
+            >
+                <NotificationsIcon active={pathname === "/notifications"} />
+                {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+                        {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                )}
+            </Link>
+
             {/* Mobile Bottom Navigation */}
             <nav className="fixed bottom-0 left-0 right-0 z-50 border-t border-white/10 bg-black lg:hidden">
                 <div className="flex items-center justify-around py-2">
@@ -287,15 +301,10 @@ export default function MainLayout({ children }: MainLayoutProps) {
                         <CreateIcon active={pathname === "/create"} />
                     </Link>
                     <Link
-                        href="/notifications"
-                        className={`relative flex flex-col items-center gap-1 p-2 ${pathname === "/notifications" ? "text-white" : "text-gray-500"}`}
+                        href="/community"
+                        className={`flex flex-col items-center gap-1 p-2 ${pathname === "/community" || pathname.startsWith("/community/") ? "text-white" : "text-gray-500"}`}
                     >
-                        <NotificationsIcon active={pathname === "/notifications"} />
-                        {unreadCount > 0 && (
-                            <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
-                                {unreadCount > 99 ? "99+" : unreadCount}
-                            </span>
-                        )}
+                        <CommunityIcon active={pathname === "/community" || pathname.startsWith("/community/")} />
                     </Link>
                     <Link
                         href="/profile/me"
