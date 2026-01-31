@@ -156,10 +156,10 @@ export default function ChooseUsernamePage() {
                                 onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ""))}
                                 placeholder="yourname"
                                 className={`w-full rounded-xl border bg-white/5 py-4 pl-10 pr-14 text-lg text-white placeholder-gray-600 transition-all focus:outline-none focus:ring-2 ${available === true
-                                        ? "border-green-500/50 focus:border-green-500 focus:ring-green-500/30"
-                                        : available === false
-                                            ? "border-red-500/50 focus:border-red-500 focus:ring-red-500/30"
-                                            : "border-white/10 focus:border-[#A7F175]/50 focus:ring-[#A7F175]/30"
+                                    ? "border-green-500/50 focus:border-green-500 focus:ring-green-500/30"
+                                    : available === false
+                                        ? "border-red-500/50 focus:border-red-500 focus:ring-red-500/30"
+                                        : "border-white/10 focus:border-[#A7F175]/50 focus:ring-[#A7F175]/30"
                                     }`}
                                 minLength={3}
                                 maxLength={20}
