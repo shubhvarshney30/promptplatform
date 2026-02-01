@@ -253,7 +253,7 @@ export default function LandingPage() {
       </section>
 
       {/* Stats Section */}
-      <section className="mt-32 border-y border-white/5 bg-white/[0.02] py-12">
+      {/* <section className="mt-32 border-y border-white/5 bg-white/[0.02] py-12">
         <div className="mx-auto max-w-7xl px-6 lg:px-10">
           <div className="grid grid-cols-2 gap-8 md:grid-cols-4">
             {stats.map((stat, index) => (
@@ -264,7 +264,7 @@ export default function LandingPage() {
             ))}
           </div>
         </div>
-      </section>
+      </section> */}
 
       {/* Problem → Solution Section */}
       <section className="relative px-6 py-32 lg:px-10">

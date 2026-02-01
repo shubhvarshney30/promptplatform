@@ -51,12 +51,36 @@ export async function GET(request: NextRequest) {
 
         // Apply filters based on type
         if (type === "trending") {
-            // Last 7 days, sorted by engagement
-            const weekAgo = new Date();
-            weekAgo.setDate(weekAgo.getDate() - 7);
-            query = query
-                .gte("created_at", weekAgo.toISOString())
-                .order("likes_count", { ascending: false });
+            // Get timeRange from query params (default: week)
+            const timeRange = searchParams.get("timeRange") || "week";
+
+            // Calculate date threshold based on timeRange
+            const dateThreshold = new Date();
+            switch (timeRange) {
+                case "today":
+                    dateThreshold.setDate(dateThreshold.getDate() - 1);
+                    break;
+                case "week":
+                    dateThreshold.setDate(dateThreshold.getDate() - 7);
+                    break;
+                case "month":
+                    dateThreshold.setMonth(dateThreshold.getMonth() - 1);
+                    break;
+                case "all":
+                    // No date filter for "all"
+                    break;
+                default:
+                    dateThreshold.setDate(dateThreshold.getDate() - 7);
+            }
+
+            // Apply date filter for non-"all" timeRange
+            if (timeRange !== "all") {
+                query = query.gte("created_at", dateThreshold.toISOString());
+            }
+
+            // Sort by likes_count as primary (Supabase doesn't support computed columns)
+            // We'll calculate virality score on the client side
+            query = query.order("likes_count", { ascending: false });
         }
 
         if (type === "following" && user) {
